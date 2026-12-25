@@ -1,0 +1,83 @@
+# Tests the sand table editor, builds its image, checks that the image starts, then publishes
+# it as ghcr.io/<owner>/sand-table-editor. Designs the editor saves to this repository do not
+# start a build: only the paths below do.
+name: Editor
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "editor/**"
+      - "fluidnc/tools/**"
+      - "fluidnc/patterns/**"
+      - ".dockerignore"
+      - ".github/workflows/editor.yml"
+  pull_request:
+    paths:
+      - "editor/**"
+      - "fluidnc/tools/**"
+      - "fluidnc/patterns/**"
+      - ".dockerignore"
+      - ".github/workflows/editor.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: node --test
+        working-directory: editor
+      - run: python -m unittest discover editor/tests
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/sand-table-editor" >> "$GITHUB_ENV"
+          docker build -f editor/Dockerfile -t editor --build-arg VERSION="${GITHUB_SHA::7}" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.documentation=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY#documentation" \
+            --label "org.opencontainers.image.description=Draw pictures for a sand table (CoreXY, Cartesian or polar) in the browser, preview the sand, and send them to the table. Web page on port 8095, data in /data." .
+      - name: Start it and look
+        run: |
+          mkdir data
+          docker run -d --name editor -e EDITOR_PASSWORD=only-for-this-test -p 8095:8095 -v "$PWD/data:/data" editor
+          for i in $(seq 20); do curl -sf localhost:8095/api/health && break; sleep 1; done
+          curl -sf localhost:8095/ | grep -q "Sand table editor"
+          curl -sf localhost:8095/js/boot.js | grep -q useTable
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8095/api/library)" = 401
+          curl -sf -c jar -H 'X-Sand-Editor: 1' -d '{"password": "only-for-this-test"}' localhost:8095/api/session
+          curl -sf -b jar localhost:8095/api/library | grep -q StarWars
+          curl -sf -b jar localhost:8095/api/tables | grep -q corexy
+          test "$(stat -c %u:%g data/projects)" = 99:100
+          test "$(docker exec editor awk '/^Uid/{print $2}' /proc/1/status)" = 99
+          docker stop -t 8 editor
+          test "$(docker inspect -f '{{.State.ExitCode}}' editor)" = 0
+      - name: What it said
+        if: always()
+        run: docker logs editor
+      - name: Publish
+        if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for tag in latest "${GITHUB_SHA::7}"; do docker tag editor "$IMAGE:$tag"; docker push "$IMAGE:$tag"; done

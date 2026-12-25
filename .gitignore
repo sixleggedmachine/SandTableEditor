@@ -1,0 +1,11 @@
+# Downloaded FluidNC release binaries (about 100 MB); get them again from bdring/fluidnc-releases
+fluidnc/firmware/
+__pycache__/
+*.pyc
+# The address of your own table, read by fluidnc/tools (table.sh, tn.py, dry.py)
+fluidnc/table_address.txt
+# Per-machine Claude settings
+.claude/settings.local.json
+.readback.tmp
+# Designs, jobs and the GitHub token of an editor run from this folder
+editor/data/

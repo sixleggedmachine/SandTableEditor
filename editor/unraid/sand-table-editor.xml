@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>sand-table-editor</Name>
+  <Repository>ghcr.io/sixleggedmachine/sand-table-editor:latest</Repository>
+  <Registry>https://github.com/sixleggedmachine/SandTableEditor/pkgs/container/sand-table-editor</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support/>
+  <Project>https://github.com/sixleggedmachine/SandTableEditor</Project>
+  <Overview>Draw pictures for sand tables (CoreXY, Cartesian or polar): shapes, text, patterns, SVG and photos on a to-scale table with a sand preview. Builds jobs with the cleaning and levelling passes, uploads and dry-runs them on the table, and keeps every version of a design on GitHub.</Overview>
+  <Category>Tools: Productivity:</Category>
+  <WebUI>http://[IP]:[PORT:8095]/</WebUI>
+  <TemplateURL/>
+  <Icon>https://raw.githubusercontent.com/sixleggedmachine/SandTableEditor/master/editor/web/icon.png</Icon>
+  <ExtraParams>--restart=unless-stopped</ExtraParams>
+  <PostArgs/>
+  <Config Name="Web page" Target="8095" Default="8095" Mode="tcp" Description="Port of the editor's web page" Type="Port" Display="always" Required="true" Mask="false">8095</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/sand-table-editor" Mode="rw" Description="Designs, tables, built jobs and the GitHub token" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/sand-table-editor</Config>
+  <Config Name="Table address" Target="TABLE_HOST" Default="" Mode="" Description="IP address of the first table's controller. More tables can be added in the editor. Leave empty to design and download only." Type="Variable" Display="always" Required="false" Mask="false"/>
+  <Config Name="Password" Target="EDITOR_PASSWORD" Default="" Mode="" Description="Asked for on the sign-in page. Empty means anyone on your network can use the editor and start the table." Type="Variable" Display="always" Required="false" Mask="true"/>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User that owns the data" Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group that owns the data" Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
+</Container>

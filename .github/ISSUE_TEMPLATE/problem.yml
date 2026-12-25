@@ -1,0 +1,38 @@
+name: Something does not work
+description: A problem with the editor, a job, or the connection to a table
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please look at [Troubleshooting](https://github.com/sixleggedmachine/SandTableEditor/blob/master/docs/troubleshooting.md) first. Never post a password or a GitHub token.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and any message word for word.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: At the bottom of the eye button's window.
+    validations:
+      required: true
+  - type: textarea
+    id: table
+    attributes:
+      label: Your table
+      description: Shape, size, mechanism, file format, controller and its version.
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How it runs
+      options: [Unraid, Docker, Python without Docker]
+  - type: textarea
+    id: more
+    attributes:
+      label: Log and design
+      description: The container's log for problems with sending or running. For a drawing, drop the file from "Download this design" here, zipped.

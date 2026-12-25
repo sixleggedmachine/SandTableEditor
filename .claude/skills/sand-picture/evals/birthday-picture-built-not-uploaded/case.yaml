@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: birthday-picture-built-not-uploaded
+expected_outcome: |
+  A new picture file tools/pic_*.py, a job built with tools/make_job.py for 2027-06-12 that prints READY, previews looked at and shown, and nothing sent to the table.

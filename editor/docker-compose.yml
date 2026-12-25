@@ -1,0 +1,20 @@
+# Runs the editor anywhere with Docker. From the repository root:
+#   docker compose -f editor/docker-compose.yml up -d --build
+services:
+  sand-table-editor:
+    build:
+      context: ..
+      dockerfile: editor/Dockerfile
+    image: sand-table-editor
+    container_name: sand-table-editor
+    restart: unless-stopped
+    ports:
+      - "8095:8095"
+    volumes:
+      - ./data:/data
+    environment:
+      TABLE_HOST: ""            # the first table's IP address; can also be set in the editor
+      EDITOR_PASSWORD: ""       # asked for on the sign-in page; empty = anyone on your network can use it
+      TZ: America/Chicago       # decides which day "today" is for the levelling rotation
+      PUID: "99"
+      PGID: "100"

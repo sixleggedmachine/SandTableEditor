@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Troubleshooting
+    url: https://github.com/sixleggedmachine/SandTableEditor/blob/master/docs/troubleshooting.md
+    about: What each message means, and common questions
+  - name: Setting up your table
+    url: https://github.com/sixleggedmachine/SandTableEditor/blob/master/docs/tables.md
+    about: Every setting explained, and what to do when a picture is mirrored or turned

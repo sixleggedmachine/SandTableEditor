@@ -1,0 +1,21 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "sand-editor",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "editor/server/app.py"
+      ],
+      "port": 8095
+    },
+    {
+      "name": "sand-editor-demo",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "editor/tests/demo.py"
+      ],
+      "port": 8096
+    }
+  ]
+}

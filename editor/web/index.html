@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Sand table editor</title>
+<link rel="icon" href="icon.svg?2" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="starting">
+<header id="bar">
+  <button id="designs"></button>
+  <input id="name" type="text" value="Untitled" maxlength="80" aria-label="Name of the design" spellcheck="false">
+  <span id="saved" role="status"></span>
+  <span class="gap"></span>
+  <button id="undo" class="ghost" title="Undo (Ctrl Z)" aria-label="Undo"></button>
+  <button id="redo" class="ghost" title="Redo (Ctrl Y)" aria-label="Redo"></button>
+  <div class="seg" role="group" aria-label="View">
+    <button id="mode-lines" aria-pressed="true">Lines</button><button id="mode-sand" aria-pressed="false">Sand</button>
+  </div>
+  <button id="more" class="ghost" title="View options and keys" aria-label="View options and keys"></button>
+  <span class="gap"></span>
+  <button id="chip" class="chip"></button>
+  <button id="save">Save</button>
+</header>
+<nav id="rail" aria-label="Tools"></nav>
+<div id="flyout" hidden></div>
+<main>
+  <canvas id="table" aria-label="The sand table, seen from where you stand"></canvas>
+  <p id="hint" role="status"></p>
+  <div id="view"><span id="at"></span><button id="out" class="ghost" title="Zoom out" aria-label="Zoom out"></button><button id="in" class="ghost" title="Zoom in" aria-label="Zoom in"></button><button id="fit" class="ghost" title="Show the whole table (0)" aria-label="Show the whole table"></button></div>
+  <div id="playbar"><button id="play" class="ghost"></button><input id="seek" type="range" min="0" max="1" step="0.001" value="1" aria-label="Position in the drawing"><span id="time"></span></div>
+</main>
+<aside id="side">
+  <div role="tablist" aria-label="Panels">
+    <button role="tab" data-tab="design" aria-selected="true" aria-controls="tab-design">Design</button>
+    <button role="tab" data-tab="job" aria-selected="false" aria-controls="tab-job">Job <b id="job-count" hidden></b></button>
+    <button role="tab" data-tab="table" aria-selected="false" aria-controls="tab-table">Table</button>
+    <button role="tab" data-tab="github" aria-selected="false" aria-controls="tab-github">GitHub</button>
+  </div>
+  <div role="tabpanel" id="tab-design" class="panel"></div>
+  <div role="tabpanel" id="tab-job" class="panel" hidden></div>
+  <div role="tabpanel" id="tab-table" class="panel" hidden></div>
+  <div role="tabpanel" id="tab-github" class="panel" hidden></div>
+</aside>
+<div id="toasts"></div>
+<script type="module" src="js/boot.js"></script>
+</body>
+</html>

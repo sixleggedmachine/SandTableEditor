@@ -1,0 +1,12 @@
+# Only what the editor image needs. Everything else in the repository stays out of it.
+*
+!editor/server
+!editor/web
+!fluidnc/tools/*.py
+!fluidnc/patterns/*.gcode
+**/__pycache__
+**/*.pyc
+fluidnc/tools/tn.py
+fluidnc/tools/dry.py
+fluidnc/tools/card.py
+fluidnc/tools/decode_backtrace.py

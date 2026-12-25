@@ -1,0 +1,248 @@
+"""Stand-ins for the table's controller and for GitHub, so the tests touch neither.
+
+FakeTable behaves like FluidNC 4.0.3 as described in fluidnc/README.md: 503 while a job runs,
+a start that answers 200 with an empty body whatever happens, check mode over telnet, error:66
+for a missing file. demo.py runs the editor against them.
+"""
+import base64
+import hashlib
+import json
+import re
+import socketserver
+import threading
+import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+class FakeTable:
+    def __init__(self, http_port=0, telnet_port=0):
+        self.files, self.state, self.running, self.events = {}, "Idle", None, []
+        self.corrupt = self.refuse_start = False
+        self.run_seconds = 30
+        table = self
+
+        class Http(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def answer(self, code, body=b""):
+                body = body.encode() if isinstance(body, str) else body
+                self.send_response(code)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self):
+                url = urllib.parse.urlsplit(self.path)
+                q = dict(urllib.parse.parse_qsl(url.query))
+                if table.now() == "Run":
+                    table.events.append("busy " + self.path)
+                    return self.answer(503, "Try again when not moving")
+                if q.get("plain") == "$State":
+                    return self.answer(200, "State 0 (%s)\n" % table.state)
+                if url.path.startswith("/SD/"):
+                    name = urllib.parse.unquote(url.path[4:])
+                    table.events.append("read " + name)
+                    return self.answer(200, table.files[name]) if name in table.files else self.answer(404)
+                if q.get("action") == "list":
+                    table.events.append("list")
+                    return self.answer(200, json.dumps({"files": [{"name": n, "size": str(len(d))} for n, d in table.files.items()] + [{"name": "System Volume Information", "size": "-1"}],
+                                                        "path": "/", "total": "14.9 GB", "used": "9 MB", "status": "Ok"}))
+                if q.get("action") == "delete":
+                    table.events.append("delete " + q["filename"])
+                    table.files.pop(q["filename"], None)
+                    return self.answer(200, "{}")
+                m = re.match(r"^\[ESP220\]/(.+)$", q.get("commandText", ""))
+                if m:
+                    table.events.append("start " + m.group(1))
+                    if m.group(1) in table.files and not table.refuse_start:
+                        table.running, table.until = m.group(1), time.time() + table.run_seconds
+                    return self.answer(200)
+                self.answer(404)
+
+            def do_POST(self):
+                raw = self.rfile.read(int(self.headers["Content-Length"]))
+                if table.now() == "Run":
+                    table.events.append("busy POST")
+                    return self.answer(503)
+                mark = self.headers["Content-Type"].split("boundary=")[1].encode()
+                parts, name, data = raw.split(b"--" + mark), None, None
+                for p in parts:
+                    head, _, value = p.partition(b"\r\n\r\n")
+                    if b'name="myfile[]"' in head:
+                        name = re.search(rb'filename="/([^"]+)"', head).group(1).decode()
+                        data = value[:-2]
+                assert ('name="/%sS"' % name).encode() in raw and str(len(data)).encode() in raw
+                table.files[name] = data[:-3] if table.corrupt else data
+                table.events.append("upload " + name)
+                self.answer(200, "{}")
+
+        class Telnet(socketserver.BaseRequestHandler):
+            def handle(self):
+                buf = b""
+                while True:
+                    try:
+                        d = self.request.recv(1024)
+                    except OSError:
+                        return
+                    if not d:
+                        return
+                    if b"!" in d:
+                        table.events.append("hold")
+                        d = d.replace(b"!", b"")
+                    if b"\x18" in d:
+                        table.events.append("reset")
+                        table.running = None
+                        d = d.replace(b"\x18", b"")
+                    buf += d
+                    while b"\n" in buf:
+                        line, buf = buf.split(b"\n", 1)
+                        try:
+                            self.request.sendall(table.line(line.decode().strip()).encode())
+                        except OSError:
+                            return
+
+        self.http = ThreadingHTTPServer(("127.0.0.1", http_port), Http)
+        socketserver.ThreadingTCPServer.allow_reuse_address = True
+        self.telnet = socketserver.ThreadingTCPServer(("127.0.0.1", telnet_port), Telnet)
+        self.http.daemon_threads = self.telnet.daemon_threads = True
+        for s in (self.http, self.telnet):
+            threading.Thread(target=s.serve_forever, daemon=True).start()
+        self.http_port, self.telnet_port = self.http.server_address[1], self.telnet.server_address[1]
+
+    def now(self):
+        if self.running and time.time() > self.until:
+            self.running = None
+        return "Run" if self.running else self.state
+
+    def missing(self, name, depth=0):
+        if name not in self.files:
+            return True
+        return any(self.missing(c, depth + 1) for c in re.findall(r"^\$SD/Run=/(\S+)", self.files[name].decode(), re.M))
+
+    def line(self, text):
+        if text == "?":
+            sd = "|SD:%.2f,/sd/%s" % (100 * (1 - (self.until - time.time()) / self.run_seconds), self.running) if self.now() == "Run" else ""
+            return "<%s|MPos:10.000,40.000,0.000|FS:0,0%s>\r\n" % (self.now(), sd)
+        if text == "$C":
+            self.state = "Idle" if self.state == "Check" else "Check"
+            self.events.append("check " + ("on" if self.state == "Check" else "off"))
+            return "ok\r\n"
+        m = re.match(r"^\$SD/Run=/(.+)$", text)
+        if m:
+            self.events.append("dry " + m.group(1))
+            return "error:66\r\n" if self.missing(m.group(1)) else "ok\r\n"
+        return "ok\r\n"
+
+
+class FakeGitHub:
+    """Just enough of the REST API for github.py, with real object ids so equal trees are equal."""
+
+    def __init__(self, empty=False):
+        self.objects, self.refs, self.token, self.calls = {}, {}, "tok_test", []
+        self.can_push, self.race = True, False
+        if not empty:
+            self.refs["main"] = self.commit("first", self.tree({"readme.md": self.blob(b"hi")}), [])
+        gh = self
+
+        class Http(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def answer(self, code, obj):
+                body = obj if isinstance(obj, bytes) else json.dumps(obj).encode()
+                self.send_response(code)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def any(self):
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                gh.calls.append((self.command, self.path))
+                if self.headers.get("Authorization") != "Bearer " + gh.token:
+                    return self.answer(401, {"message": "Bad credentials"})
+                self.answer(*gh.handle(self.command, urllib.parse.unquote(urllib.parse.urlsplit(self.path).path),
+                                       dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query)), body))
+            do_GET = do_POST = do_PUT = do_PATCH = any
+
+        self.http = ThreadingHTTPServer(("127.0.0.1", 0), Http)
+        self.http.daemon_threads = True
+        threading.Thread(target=self.http.serve_forever, daemon=True).start()
+        self.url = "http://127.0.0.1:%d" % self.http.server_address[1]
+
+    def put(self, kind, value):
+        sha = hashlib.sha1((kind + repr(value)).encode()).hexdigest()
+        self.objects[sha] = value
+        return sha
+
+    def blob(self, data):
+        return self.put("blob", data)
+
+    def tree(self, files):
+        return self.put("tree", dict(sorted(files.items())))
+
+    def commit(self, message, tree, parents):
+        return self.put("commit", {"message": message, "tree": tree, "parents": parents, "n": len(self.objects)})
+
+    def files(self, ref="main"):
+        return self.objects[self.objects[self.refs.get(ref, ref)]["tree"]]
+
+    def handle(self, verb, path, q, body):
+        if path == "/user":
+            return 200, {"login": "tester"}
+        if path == "/repos/tester/sand":
+            return 200, {"full_name": "tester/sand", "default_branch": "main", "private": True, "html_url": "https://github.com/tester/sand", "permissions": {"push": self.can_push}}
+        rest = path.removeprefix("/repos/tester/sand")
+        if rest == path:
+            return 404, {"message": "Not Found"}
+        m = re.match(r"^/git/ref/heads/(.+)$", rest)
+        if m:
+            if not self.refs:
+                return 409, {"message": "Git Repository is empty."}
+            return (200, {"object": {"sha": self.refs[m.group(1)]}}) if m.group(1) in self.refs else (404, {"message": "Not Found"})
+        if rest == "/git/refs":
+            self.refs[body["ref"].removeprefix("refs/heads/")] = body["sha"]
+            return 201, {"object": {"sha": body["sha"]}}
+        m = re.match(r"^/git/commits/(\w+)$", rest)
+        if m:
+            return 200, {"sha": m.group(1), "tree": {"sha": self.objects[m.group(1)]["tree"]}}
+        if not self.refs and verb == "POST":
+            return 409, {"message": "Git Repository is empty."}
+        if rest == "/git/blobs":
+            return 201, {"sha": self.blob(base64.b64decode(body["content"]))}
+        if rest == "/git/trees":
+            return 201, {"sha": self.tree({**self.objects[body["base_tree"]], **{t["path"]: t["sha"] for t in body["tree"]}})}
+        if rest == "/git/commits":
+            return 201, {"sha": self.commit(body["message"], body["tree"], body["parents"])}
+        m = re.match(r"^/git/refs/heads/(.+)$", rest)
+        if m:
+            if self.race:                                  # somebody else commits first, once
+                self.race = False
+                self.refs[m.group(1)] = self.commit("other", self.tree({**self.files(m.group(1)), "other.txt": self.blob(b"x")}), [self.refs[m.group(1)]])
+            if self.refs[m.group(1)] not in self.objects[body["sha"]]["parents"]:
+                return 422, {"message": "Update is not a fast forward"}
+            self.refs[m.group(1)] = body["sha"]
+            return 200, {}
+        m = re.match(r"^/git/trees/(.+)$", rest)
+        if m:
+            return 200, {"tree": [{"path": p} for p in self.files(m.group(1))]}
+        m = re.match(r"^/contents/(.+)$", rest)
+        if m and verb == "PUT":
+            old = self.files(body["branch"]) if body["branch"] in self.refs else {}
+            self.refs[body["branch"]] = self.commit(body["message"], self.tree({**old, m.group(1): self.blob(base64.b64decode(body["content"]))}), [])
+            return 201, {}
+        if m:
+            f = self.files(q["ref"])
+            return (200, self.objects[f[m.group(1)]]) if m.group(1) in f else (404, {"message": "Not Found"})
+        if rest == "/commits":
+            out, sha = [], self.refs[q["sha"]]
+            while sha:
+                c = self.objects[sha]
+                parent = c["parents"][0] if c["parents"] else None
+                if self.files(sha).get(q["path"]) != (self.files(parent).get(q["path"]) if parent else None):
+                    out.append({"sha": sha, "commit": {"message": c["message"], "committer": {"date": "2026-12-24T12:00:00Z"}}})
+                sha = parent
+            return 200, out
+        return 404, {"message": "Not Found"}
+

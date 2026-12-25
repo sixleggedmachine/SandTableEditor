@@ -1,0 +1,9 @@
+# The table's files must keep LF line ends: uploads are verified byte for byte against the
+# card, tools/table.sh compares sizes, and bash scripts break with CRLF.
+*.gcode text eol=lf
+*.g     text eol=lf
+*.sh    text eol=lf
+*.py    text eol=lf
+*.yaml  text eol=lf
+*.md    text eol=lf
+*.png   binary
