@@ -5,6 +5,7 @@ Table: CoreXY, FluidNC. Pattern area X 10..850, Y 40..1490 mm. Ball 15.85 mm.
 import math
 import os
 import struct
+import textwrap
 import zlib
 
 XMIN, XMAX, YMIN, YMAX = 10.0, 850.0, 40.0, 1490.0
@@ -12,6 +13,7 @@ W, H = XMAX - XMIN, YMAX - YMIN
 CX, CY = (XMIN + XMAX) / 2, (YMIN + YMAX) / 2
 FEED = 1750   # 60% of the original 2900, chosen by the owner on 2026-12-12 for noise
 BALL = 15.85
+LINE_MAX = 127   # bytes; FluidNC goes into alarm at a longer line, even a comment (gc_execute_line, v4.0.3)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_GCODE = os.path.join(HERE, "..", "patterns")
@@ -120,6 +122,18 @@ def write_setup():
         fh.write(f"G1 F{FEED}\n")
 
 
+def comment(text, mark=";"):
+    """A note as comment lines. One that is too long for the controller goes on in indented lines."""
+    room = LINE_MAX - len(mark) - 1 - (len(text.encode("utf-8")) - len(text))
+    rows = textwrap.wrap(text, max(40, room), subsequent_indent="  ", break_on_hyphens=False)
+    return ["%s %s" % (mark, r) for r in rows or [""]]
+
+
+def long_lines(data):
+    """The numbers of the lines in a file (as bytes) that the controller would refuse for their length."""
+    return [n for n, ln in enumerate(data.splitlines(), 1) if len(ln) > LINE_MAX]
+
+
 def write_gcode(name, pts, notes, segments=None):
     """segments: [("call", file name without .gcode) | ("moves", points)]. A call runs
     another file on the card (FluidNC 3.8+ job nesting). pts is always the whole path."""
@@ -133,7 +147,7 @@ def write_gcode(name, pts, notes, segments=None):
     with open(path, "w", newline="\n") as fh:
         fh.write(f"; {name}\n")
         for n in notes:
-            fh.write(f"; {n}\n")
+            fh.write("\n".join(comment(n)) + "\n")
         fh.write(f"; Table area X {XMIN:g}..{XMAX:g}  Y {YMIN:g}..{YMAX:g} mm, ball {BALL} mm\n")
         fh.write(f"; Path {length/1000:.1f} m, about {length/FEED:.0f} min at F{FEED}\n")
         fh.write(f"$SD/Run=/{SETUP}.gcode\n")

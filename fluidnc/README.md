@@ -205,6 +205,13 @@ enough to finish levelling. Both wait for the check-in photos.
   sections were removed (`sandtable_v09.yaml`, the active config since 20 Dec).
   Whether that polling was related to the crash is unknown.
 
+- **Alarm in a dry run, 27 Dec (not a crash):** `$A` said `17 (GCode Error)`. A job from
+  the editor had a comment of 132 characters. FluidNC 4.0.3 refuses every line over 127
+  characters, comments too (`error:14`, "Line too long", in `gc_execute_line`), and when
+  the line comes from a file on the card it goes into alarm. The table did not move, and
+  `$X` was enough. `sandlib.comment` now breaks long notes over several lines, and
+  `analyze.py` reports a line that is too long.
+
 ## Device commands
 
 Git Bash needs `export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'` or paths in
@@ -221,4 +228,5 @@ arguments such as `$SD/Run=/x` get rewritten (`table.sh` sets it).
 | Restart | `GET /command?commandText=%5BESP444%5DRESTART` (homes and sweeps) |
 | Stop a job | telnet `!`, wait 3 s, then Ctrl-X: Idle, position kept, no re-home |
 | Check mode | telnet `$C` to enter and to leave; `$SD/Run=/<file>` runs without motion |
+| Alarm | telnet `$A` names the active alarm, `$X` clears it without moving. Find the cause first |
 | Diagnostics | `$BS` saved backtrace, `$CI` channels, `$SS` startup log |

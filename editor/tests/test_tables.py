@@ -197,6 +197,20 @@ class Formats(unittest.TestCase):
                     line = Trace(pts, 2, 0.5)
                     self.assertLess(max(line.away(g) for g in formats.read(t, text)[::7]), 0.3, (name, prep))
 
+    def test_long_notes_become_several_lines(self):
+        for name in KINDS:
+            t = {**table(name), "name": "A table with quite a long name for this"}
+            pts = formats.thin(self.picture(t))
+            words = "Rotation step 5: " + "diagonal lines starting at the corner, " * 9
+            text, _ = formats.write(t, "Job", [words], pts)
+            self.assertLessEqual(max(map(len, text.split("\n"))), 127, name)
+            self.assertEqual(formats.check(t, text, pts), [], name)
+            mark = "#" if t["format"] == "thr" else ";"
+            said = " ".join(" ".join(ln[1:] for ln in text.split("\n") if ln.startswith(mark)).split())
+            self.assertIn(" ".join(words.split()), said)
+            if mark == ";":
+                self.assertTrue(formats.check(t, "; " + "x" * 126 + "\n" + text, pts), name)
+
     @staticmethod
     def off(p, a, b):
         dx, dy = b[0] - a[0], b[1] - a[1]

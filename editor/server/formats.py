@@ -11,7 +11,8 @@ short enough that the difference cannot be seen (TOL).
 import math
 import re
 
-import tables
+import tables                       # first: it finds the tools
+import sandlib
 
 TAU = 2 * math.pi
 TOL = 0.15                          # mm a piece may bulge from the straight line
@@ -83,23 +84,25 @@ def write(t, name, notes, pts):
     """(file text, minutes)"""
     x0, y0, x1, y1 = tables.view_box(t)
     size = "%g mm round" % t["w"] if t["shape"] == "round" else "%g x %g mm" % (t["w"], t["h"])
+    mark = "#" if t["format"] == "thr" else ";"
     head = [name] + notes + ["Made for %s: %s, ball %g mm" % (re.sub(r"[^\x20-\x7e]", " ", t["name"]), size, t["ball"])]
+    head = [row for note in head for row in sandlib.comment(note, mark)]
     length = sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
     if t["format"] == "xy":
-        rows = ["; " + n for n in head] + ["G90 G21 G94 G54", "G1 F%g" % t["feed"]]
+        rows = head + ["G90 G21 G94 G54", "G1 F%g" % t["feed"]]
         rows += ["G1 X%.3f Y%.3f" % p for p in tables.to_machine(t, pts)]
         return "\n".join(rows) + "\n", length / t["feed"]
 
     path, rim, minutes = polar_path(t, pts), (x1 - x0) / 2, 0.0
     if t["format"] == "thr":
-        rows = ["# " + n for n in head] + ["%.5f %.5f" % (a, min(1.0, r / rim)) for a, r in path]
+        rows = head + ["%.5f %.5f" % (a, min(1.0, r / rim)) for a, r in path]
         return "\n".join(rows) + "\n", length / t["feed"]
 
     # Angle and arm units mix in F, so each piece gets the F that moves the ball at the set speed.
     def axes(a, r):
         return a / TAU * t["ang_turn"], r / rim * t["rad_rim"] + a / TAU * t["couple"]
 
-    rows = ["; " + n for n in head] + ["G90 G21 G94 G54"]
+    rows = head + ["G90 G21 G94 G54"]
     letters, last, at, f = (t["ang_axis"], t["rad_axis"]), None, None, None
     for a, r in path:
         now = axes(a, r)
@@ -148,6 +151,9 @@ def check(t, text, pts):
     got, wrong = read(t, text), []
     if not got:
         return ["The file has no moves."]
+    long = sandlib.long_lines(text.encode("utf-8")) if t["format"] != "thr" else []
+    if long:
+        wrong.append("Line %d is longer than a controller accepts." % long[0])
     worst = max(tables.outside(t, p) for p in got)
     if worst > 0.05:
         wrong.append("The ball would go %.2f mm outside the drawing area." % worst)

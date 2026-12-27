@@ -8,6 +8,8 @@ import re
 import sys
 from collections import Counter
 
+from sandlib import LINE_MAX
+
 # Pattern area the table's patterns are designed for, and the controller's soft limits.
 AREA = (10.0, 850.0, 40.0, 1490.0)
 SOFT = (0.0, 851.0, 0.0, 1491.0)     # max_travel_mm in sandtable_v09.yaml
@@ -65,6 +67,9 @@ def analyze(path):
     code_lines = []
     if True:
         for n, raw in enumerate(expand(path, calls), 1):
+            size = len(raw.rstrip("\r\n").encode("utf-8", "replace"))
+            if size > LINE_MAX:
+                issues.append(f"line {n}: {size} characters, the controller stops at more than {LINE_MAX}")
             s = strip(raw)
             if not s:
                 continue

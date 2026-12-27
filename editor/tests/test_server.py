@@ -174,6 +174,16 @@ class Jobs(unittest.TestCase):
         self.assertEqual(mine.count("$SD/Run=/Clean_Hilbert.gcode"), 2)
         self.assertGreater(info["minutes"], 160)
 
+    def test_no_line_is_too_long_for_the_controller(self):
+        """FluidNC takes 127 characters, comments included, and goes into alarm at a longer line."""
+        for step in range(8):
+            ok("POST", "/api/jobs", {"name": "Long", "title": "A long title " * 6, "points": SQUARE, "step": step, "overwrite": True})
+            lines = jobs.job_path("Long").read_bytes().split(b"\n")
+            self.assertLessEqual(max(map(len, lines)), 127, step)
+            self.assertIn(b"; Rotation step %d" % step, b"\n".join(lines))
+        for path in config.PATTERNS.glob("*.gcode"):
+            self.assertEqual(jobs.sandlib.long_lines(path.read_bytes()), [], path.name)
+
     def test_refusals(self):
         for name in ("Setup", "level_x", "Clean_Me", "Advent_1225", "a", "9lives", "../x", "x" * 29, "home"):
             self.assertEqual(call("POST", "/api/jobs", {"name": name, "points": SQUARE})[0], 400, name)
@@ -352,6 +362,36 @@ class Table(unittest.TestCase):
         self.assertFalse(good)
         self.assertIn("missing from the card", log)
         self.assertEqual(TABLE.state, "Idle")
+
+    def test_dry_run_that_ends_in_alarm(self):
+        """The controller's own words arrive at once, not a time-out ten minutes later."""
+        TABLE.files["Clean_Hilbert.gcode"] = b"; fine\n; " + b"x" * 200 + b"\nG1 X10 Y40\n"
+        t0 = time.time()
+        good, log = act("send", "Show")
+        self.assertFalse(good)
+        self.assertLess(time.time() - t0, 15)
+        self.assertIn("line 2 of Clean_Hilbert.gcode: Line too long (error 14)", log)
+        self.assertIn("alarm", log)
+        self.assertEqual(TABLE.state, "Alarm")                               # clearing it is for the person at the table
+        self.assertNotIn("unlock", TABLE.events)
+        self.assertFalse(act("run", "Show")[0])
+        self.assertFalse([e for e in TABLE.events if e.startswith("start")])
+
+    def test_job_with_a_line_that_is_too_long_is_not_sent(self):
+        """Jobs built before 27 Dec 2026 can have one."""
+        path = jobs.job_path("Show")
+        data = path.read_bytes().replace(b"; Picture", b"; " + b"x" * 130 + b"\n; Picture", 1)
+        path.write_bytes(data)
+        jobs.set_meta("Show", sha=jobs.digest(data))
+        good, log = act("send", "Show")
+        self.assertFalse(good)
+        self.assertIn("Build it again", log)
+        self.assertEqual(TABLE.events, [])
+        jobs.set_meta("Show", uploaded={"sha": jobs.digest(data), "at": 0, "host": "127.0.0.1"})
+        good, log = act("dryrun", "Show")
+        self.assertFalse(good)
+        self.assertIn("Build it again", log)
+        self.assertEqual(TABLE.events, [])
 
     def test_start_that_does_nothing(self):
         self.assertTrue(act("send", "Show")[0])

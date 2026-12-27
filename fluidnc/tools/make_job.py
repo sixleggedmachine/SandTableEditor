@@ -159,10 +159,10 @@ def list_jobs():
     stale = 0
     for p in sorted(glob.glob(os.path.join(OUT_GCODE, "*.gcode"))):
         text = open(p, errors="replace").read(4000)
-        m = re.search(r"^; Built with: (.*)$", text, re.M)
+        m = re.search(r"^; Built with: (.*(?:\n;   .*)*)$", text, re.M)       # a long one goes on in indented lines
         if not m:
             continue
-        cmd = m.group(1).strip()
+        cmd = re.sub(r"\n; +", " ", m.group(1)).strip()
         named = re.findall(r"^\$SD/Run=/(Level_\w+)\.gcode", open(p, errors="replace").read(), re.M)
         d = re.search(r"--date (\S+)", cmd)
         s = re.search(r"--step (\d+)", cmd)

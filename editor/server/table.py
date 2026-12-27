@@ -25,6 +25,8 @@ import jobs
 import tables
 from config import TABLE_PAUSE, ApiError
 
+import sandlib                      # noqa: E402  (tables found it)
+
 LINKS, LINKS_LOCK = {}, threading.Lock()
 STATUS_AGE = 8.0                    # seconds a status answer is reused, however many pages ask
 
@@ -103,6 +105,17 @@ def parse(report):
                 pass
             out["file"] = name.rsplit("/", 1)[-1]
     return out
+
+
+def alarm_words(name, text):
+    """What the controller said when a dry run of a job ended in alarm, for the person at the page."""
+    m = re.search(r"(\d+) \(([^)]*)\) in (?:/?sd)?/?([\w.-]+) at line (\d+)", text)
+    if m:
+        why = "The dry run stopped at line %s of %s: %s (error %s)." % (m[4], m[3], m[2], m[1])
+    else:
+        said = sorted(set(re.findall(r"error:\d+|ALARM:\d+|\[MSG:(?:ERR|WARN)[^\]]*\]", text)))
+        why = "The dry run of %s stopped: %s." % (name, ", ".join(said) or "the controller went into alarm")
+    return why + " Nothing moved. The controller is in alarm now and takes no jobs until that is cleared."
 
 
 class Link:
@@ -204,8 +217,17 @@ class Link:
                 log("Note: %s on the card is not the same version as the editor's. The card's version is kept." % c)
         return missing
 
-    def _do_upload(self, name, log):
+    def _job(self, name):
+        """The bytes of a job. One the controller is known to refuse goes no further: it would end in alarm."""
         data = jobs.job_path(name).read_bytes()
+        long = sandlib.long_lines(data)
+        if long:
+            raise TableError("Line %d of %s is longer than the controller accepts (%d characters), so nothing was sent. "
+                             "Build it again on the Job tab." % (long[0], name, sandlib.LINE_MAX), 409)
+        return data
+
+    def _do_upload(self, name, log):
+        data = self._job(name)
         sha = jobs.digest(data)
         on_card, _, _ = self.files()
         time.sleep(TABLE_PAUSE)
@@ -224,6 +246,7 @@ class Link:
         m = jobs.meta(name)
         if not self._has(m, "uploaded"):
             raise TableError("Upload this version of %s first." % name, 409)
+        self._job(name)
         self.need_idle()
         t = self.telnet()
         checking = False
@@ -238,6 +261,9 @@ class Link:
             t.send(("$SD/Run=/%s.gcode\n" % name).encode())
             text, idle, t0 = "", 0, time.time()
             while idle < 7:
+                if re.search(r"<Alarm|^ALARM:", text, re.M):
+                    checking = False                     # the alarm ended check mode, and $C is refused in it
+                    raise TableError(alarm_words(name, text + t.read(1)))
                 if time.time() - t0 > 600:
                     raise TableError("The dry run did not finish in 10 minutes.")
                 t.send(b"?\n")

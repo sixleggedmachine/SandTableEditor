@@ -56,14 +56,20 @@ for name in sys.argv[1:]:
             idle = 0
         if idle >= 7:
             break
+        if "<Alarm" in r:                                # a refused line ends check mode: say so, do not wait
+            log += rd(1)
+            break
     errs = sorted(set(re.findall(r"(error:\d+|ALARM:\d+|\[MSG:ERR[^\]]*\]|\[MSG:WARN[^\]]*\])", log)))
     accepted = re.search(r"^ok\r*$", log, re.M) is not None
     finished = idle >= 7
     ok = accepted and finished and not errs
     if not ok:
         bad += 1
-    why = "" if ok else (" (not accepted)" if not accepted else " (did not finish in 10 min)" if not finished else "")
+    alarm = "<Alarm" in log
+    why = "" if ok else (" (ALARM: the table stays locked until $X)" if alarm else " (not accepted)" if not accepted else " (did not finish in 10 min)" if not finished else "")
     print("%s %-24s %5.1fs errs=%s files=%s%s" % ("PASS" if ok else "FAIL", name, time.time() - t0, errs, sorted(seen), why), flush=True)
+    if alarm:
+        break                                            # the files after this one cannot run now
 s.sendall(b"?\n")
 print((rd(1).strip().splitlines() or [""])[-1])
 sys.exit(1 if bad else 0)

@@ -2,7 +2,8 @@
 
 FakeTable behaves like FluidNC 4.0.3 as described in fluidnc/README.md: 503 while a job runs,
 a start that answers 200 with an empty body whatever happens, check mode over telnet, error:66
-for a missing file. demo.py runs the editor against them.
+for a missing file. A line it cannot take, which includes every line over 127 characters, puts it
+in alarm, and there it stays until $X. demo.py runs the editor against them.
 """
 import base64
 import hashlib
@@ -121,10 +122,25 @@ class FakeTable:
             return True
         return any(self.missing(c, depth + 1) for c in re.findall(r"^\$SD/Run=/(\S+)", self.files[name].decode(), re.M))
 
+    def refused(self, name):
+        """The first line the controller will not take, as (file, line number), in the order it runs them."""
+        for n, ln in enumerate(self.files.get(name, b"").split(b"\n"), 1):
+            call = re.match(rb"^\$SD/Run=/(\S+)", ln)
+            bad = self.refused(call.group(1).decode()) if call else (name, n) if len(ln) > 127 else None
+            if bad:
+                return bad
+        return None
+
     def line(self, text):
         if text == "?":
             sd = "|SD:%.2f,/sd/%s" % (100 * (1 - (self.until - time.time()) / self.run_seconds), self.running) if self.now() == "Run" else ""
             return "<%s|MPos:10.000,40.000,0.000|FS:0,0%s>\r\n" % (self.now(), sd)
+        if text == "$X":
+            self.events.append("unlock")
+            self.state = "Idle"
+            return "[MSG:INFO: Caution: Unlocked]\r\nok\r\n"
+        if text == "$C" and self.state not in ("Idle", "Check"):
+            return "error:8\r\n"
         if text == "$C":
             self.state = "Idle" if self.state == "Check" else "Check"
             self.events.append("check " + ("on" if self.state == "Check" else "off"))
@@ -132,7 +148,14 @@ class FakeTable:
         m = re.match(r"^\$SD/Run=/(.+)$", text)
         if m:
             self.events.append("dry " + m.group(1))
-            return "error:66\r\n" if self.missing(m.group(1)) else "ok\r\n"
+            if self.missing(m.group(1)):
+                return "error:66\r\n"
+            bad = self.refused(m.group(1))
+            if bad:
+                self.state = "Alarm"
+                return ("ok\r\n[MSG:ERR: Bad GCode: ; a line]\r\n[MSG:ERR: 14 (Line too long) in %s at line %d]\r\n"
+                        "[MSG:INFO: ALARM: GCode Error]\r\nALARM:17\r\n" % bad)
+            return "ok\r\n"
         return "ok\r\n"
 
 

@@ -31,7 +31,7 @@ container's menu on Unraid.
 | *No address is set* | Put your controller's address in the table's *Settings*, or choose *None* under *Kind* |
 | *The table did not answer*, *Not answering* | Is it on, and is the address right? Can the server reach it: `ping` it from there. The editor uses the web port (80) and the telnet port (23); both have to be on in FluidNC. A name that ends in `.local` often does not work inside a container, so try the IP address. |
 | *Safe mode* | FluidNC restarted after a crash and waits. Restart the controller. |
-| *Alarm* | The controller stopped for a reason of its own, such as a limit switch. Clear it on the controller's own page, home the table, and try again. |
+| *Alarm* | The controller stopped for a reason of its own, such as a limit switch. Clear it on the controller's own page (*Unlock*, or the command `$X`), home the table, and try again. After an alarm in a dry run nothing has moved, so clearing it is enough. Close the controller's page afterwards. |
 | *The table is not idle*, *The table is drawing* | The SD card is left alone while the table moves. Wait, or press *Stop*. |
 | *The controller cannot read its SD card* | Take the card out and in, and check that it is FAT32 |
 
@@ -41,6 +41,9 @@ container's menu on Unraid.
 |---|---|
 | *did not read back the same* | The upload was damaged, so do not run the file. Send it again. If it happens often, check the Wi-Fi signal, or raise `TABLE_PAUSE`. |
 | *The dry run failed* with `error:…` or `ALARM:…` | The number is FluidNC's. A limit error means that the area in the table's settings is larger than the soft limits in the controller. |
+| *The dry run stopped at line …* | The controller refused that line of the file named, for the reason given, and went into alarm. Nothing moved. Clear the alarm (see *Alarm* above). If the file is your job, build it again. If that does not help, it is a mistake in the editor: please [write an issue](#asking-for-help) with the message. |
+| *is longer than the controller accepts* | FluidNC takes at most 127 characters in a line, and jobs built with an editor from before 27 December 2026 can have a longer one. Build the job again. |
+| *The dry run did not finish in 10 minutes*, and the table shows *Alarm* | An editor from before 27 December 2026. Update it, clear the alarm and build the job again. |
 | *a file it calls is missing from the card* | The job uses the shared cleaning files. Send the job again, which adds missing ones. Or turn off *Use the cleaning files on the card*. |
 | *was built for another table, or before this table's settings were changed* | Build it again on the Job tab |
 | *The table took the request but did not start moving* | Look at the controller's own page. Often it has to be homed first. |
