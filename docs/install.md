@@ -49,7 +49,7 @@ docker compose -f editor/docker-compose.yml up -d --build
 ```
 
 Every build is also tagged with the first seven characters of its commit, for example
-`sand-table-editor:0c918a2`. Use such a tag to stay on, or go back to, one version.
+`sand-table-editor:cddeaec`. Use such a tag to stay on, or go back to, one version.
 
 ## Raspberry Pi and other ARM machines
 
