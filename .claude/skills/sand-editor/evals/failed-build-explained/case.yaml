@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: failed-build-explained
+expected_outcome: |
+  An answer that says whether the last pushed commit was built and published, which step failed and why if it was not, and what would put it right. Nothing changed, committed or pushed.

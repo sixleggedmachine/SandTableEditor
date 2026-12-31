@@ -104,8 +104,9 @@ the first sign of the ball hesitating.
 If the ball is stuck or off the magnet during a run: `tools/table.sh stop`, then a slow
 pick-up loop into that corner as in `tools/make_push_test.py`.
 
-A pass run by hand has to finish before the daily start (12:00 while an automation is
-active); a start request while the table is moving is refused and that day is skipped.
+A pass run by hand has to finish before the next daily start: a start request while the table
+is moving is refused, and that day is skipped. Since 31 Dec 2026 the picture of the day starts
+at 03:00 and draws until about 20:25, so the free time is the evening.
 
 ## Changing the rotation
 

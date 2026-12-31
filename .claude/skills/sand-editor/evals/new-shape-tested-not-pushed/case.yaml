@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: new-shape-tested-not-pushed
+expected_outcome: |
+  A snowflake entry in TYPES in editor/web/js/types.js with a setting for the number of branches, a test for it, the shape named in docs/ where shapes are listed, all tests and the image check passed, and nothing committed or pushed.

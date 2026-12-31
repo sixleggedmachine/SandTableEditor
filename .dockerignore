@@ -4,6 +4,8 @@
 !editor/web
 !fluidnc/tools/*.py
 !fluidnc/patterns/*.gcode
+!fluidnc/patterns/advent/*.gcode
+!fluidnc/patterns/pictures/*.gcode
 **/__pycache__
 **/*.pyc
 fluidnc/tools/tn.py

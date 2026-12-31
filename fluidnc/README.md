@@ -3,16 +3,19 @@
 Everything in this folder is for the author's own sand table (CoreXY, ESP32-DevKitC on a
 bdring FluidNC "TMC2209 Pen/Laser" board, FluidNC v4.0.3). The tools read the table's address
 from `table_address.txt` in this folder, which is not in git: one line, for example `192.168.1.50`.
-The rest of the repository is the original p5.js pattern maker and is not used by these jobs.
+Beside this folder are the web editor (`../editor/`, below) and the original p5.js pattern maker,
+which these jobs do not use.
 
-Last updated 30 December 2026.
+Last updated 31 December 2026.
 
-Three skills in `.claude/skills/` hold the procedures: `sand-table` (operating the table),
-`sand-picture` (designing a picture and building its job) and `sand-cleaning` (cleaning and
-levelling passes, uneven sand). This file is the record they all read.
+Four skills in `.claude/skills/` hold the procedures: `sand-table` (operating the table),
+`sand-picture` (designing a picture and building its job), `sand-cleaning` (cleaning and
+levelling passes, uneven sand) and `sand-editor` (the web editor). This file is the record of
+the table that they all read.
 
 `../editor/` is a web editor for drawing pictures by hand and running them. It builds its jobs
 with the tools in this folder, so a change to a cleaning or levelling pass reaches it too.
+Its first job on this table, `MSTE`, ran on 27 December 2026 for about 3 h 48 min and finished.
 
 ## Hard rules
 
@@ -99,8 +102,9 @@ delete and list of it, and crashed twice doing that for a root of 100 to 130 fil
 - **The web editor** (`editor/`) keeps its jobs in `/editor/` and the shared passes in the
   root, since a change made in this repository on 30 Dec 2026 (`docs/using-the-editor.md`,
   "Where jobs are on the card"). **The editor installed on Unraid is older until its
-  container is updated, and that one still uploads to the root.** A job from before, such
-  as `MSTE`, keeps working from the root; after the update it can be moved with
+  container is updated, and that one still uploads to the root.** On 31 Dec there was no image
+  with the change yet, because its build had failed (`.claude/skills/sand-editor/references/decisions.md`).
+  A job from before, such as `MSTE`, keeps working from the root; after the update it can be moved with
   `tools/table.sh move editor MSTE.gcode`, or sent again from the editor, which puts it in
   `/editor/` and deletes its copy in the root. `compare` lists the editor's jobs as "only on
   the card", because they have no copy in `patterns/`.
@@ -201,6 +205,8 @@ Each job: the standard cleaning (about 2 h 50 min at F1750), then the picture fi
 per day by `make_week.py --hours 17.5` so every day ends about 20:25). Layer 1 is a fine
 ground over the whole table, so the picture does not depend on which way that day's levelling
 stripes run. The slow feeds were new on 31 Dec: only F800 and F1750 had been run before.
+The first one (Thursday, F445) started by itself at 03:00 on 31 Dec and was still drawing at 15:03,
+at 67 % of its file.
 Turn the automation off to stop the daily pictures; anything run by hand has to be finished
 before 03:00.
 
@@ -292,7 +298,7 @@ enough to finish levelling. Both wait for the check-in photos.
   Whether that polling was related to the crash is unknown.
 
 - **Alarm in a dry run, 27 Dec (not a crash):** `$A` said `17 (GCode Error)`. A job from
-  the editor had a comment of 132 characters. FluidNC 4.0.3 refuses every line over 127
+  the editor (`MFSTE`) had a comment of 132 characters. FluidNC 4.0.3 refuses every line over 127
   characters, comments too (`error:14`, "Line too long", in `gc_execute_line`), and when
   the line comes from a file on the card it goes into alarm. The table did not move, and
   `$X` was enough. `sandlib.comment` now breaks long notes over several lines, and

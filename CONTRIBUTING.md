@@ -15,12 +15,20 @@ python editor/server/app.py          # http://localhost:8095, data in editor/dat
 ```
 
 The demo's password is `raked-sand`. It cannot reach a real table, so use it for everything you try.
+If its port is taken: `PORT=8097 python editor/tests/demo.py`.
 
 ## Test it
 
 ```sh
-cd editor && node --test                        # drawing: geometry, the one line, imports, every kind of table
+(cd editor && node --test)                      # drawing: geometry, the one line, imports, every kind of table
 python -m unittest discover editor/tests        # the server, against the same pretend table and GitHub
+```
+
+Two scripts do the same faster, and find what otherwise only shows in the image. Docker is not needed:
+
+```sh
+python .claude/skills/sand-editor/scripts/run_tests.py    # both of the above, side by side: half a minute
+python .claude/skills/sand-editor/scripts/as_image.py     # starts the server with only the files the image gets
 ```
 
 Pushing to GitHub runs both, builds the image, starts it, signs in, and publishes it from the main
@@ -62,11 +70,14 @@ Things that are easy to break:
   compares them for every kind of table.
 - The first table's jobs call files that are on the SD card already, so `passes.py` has to give the
   same lines as `fluidnc/tools` for that table. A test compares them.
+- The image holds only what `.dockerignore` names, and a folder it does not name is missing without an
+  error. Look there when you move files. `as_image.py` compares the image's files with yours.
 - Files in `fluidnc/patterns` must keep LF line ends, because uploads are compared byte for byte.
 - The SD card is never used while the table moves, one file at a time, with pauses. Jobs go into
   the folder `/editor/` on the card, 60 at most, and only the shared cleaning files into the root:
   the controller has crashed listing a folder of more than a hundred files. The pretend table in
   `tests/fakes.py` has folders too. [`fluidnc/README.md`](fluidnc/README.md) has the reasons.
+- FluidNC takes at most 127 characters in a line, notes included, and goes into alarm over a longer one.
 - The repository and the image are public. Keep addresses, names and tokens out of both.
 
 ## Add a shape
@@ -78,10 +89,12 @@ diamond: { label: 'Diamond', group: 'Shapes', area: true, set: [mm('w', 'Width',
   gen: ({ w, h }) => ring([[0, -h / 2], [w / 2, 0], [0, h / 2], [-w / 2, 0]]) },
 ```
 
-`set` lists its settings: name, label, start value, lowest, highest. `mm` grows with the table, `by`
-with the ball, and `num` stays as it is. `gen` returns lines around 0, 0, with y upward. `area: true`
-means it is closed and can be filled. It then appears in the gallery, and the tests try it on a
-round table.
+`set` lists its settings: name, label, start value, lowest, highest, and if needed the step and a
+hint for the mouse. `mm` grows with the table, `by` with the ball, and `num` stays as it is. `gen`
+returns lines around 0, 0, with y upward. `area: true` means that its outlines are closed, do not
+cross themselves, and can be filled. It then appears in the gallery. The tests try every shape on the
+first table and on a round one, but only with its start values: add a test for the extremes of your
+settings.
 
 ## The API
 

@@ -133,10 +133,13 @@ tools/table.sh run pictures/Name.gcode                 # only if it should run n
 ```
 
 If a job is running, start a background `tools/table.sh wait` and do the card work when it
-reports idle. To run at a set time, use a Home Assistant automation: the countdown's
-(`automation.sand_table_christmas_countdown`, described in `fluidnc/README.md`) is the
-model, and it only matches `Advent_MMDD` names from 6 to 25 December 2026, so a new series
-needs its own. Tell the user when the job will finish, and afterwards ask how it looked:
+reports idle. While the picture of the day is on (03:00 until about 20:25 every day), the
+table is only free in the evening, and a picture started then has to end before 03:00. To run
+at a set time, use a Home Assistant automation:
+`automation.sand_table_picture_of_the_day`, described in `fluidnc/README.md`, is the model, and
+it only starts the files in `week/`, so another series needs its own. Two automations that start
+the table on the same day get in each other's way, so agree with the user which one pauses.
+Tell the user when the job will finish, and afterwards ask how it looked:
 the sand and the ball cannot be seen from here.
 
 If the user states a lasting preference about pictures, save it to memory in their words.

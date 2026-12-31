@@ -1,6 +1,6 @@
 ---
 name: sand-table
-description: Operate the user's FluidNC sand table - check its state, upload, dry-run, run, stop, schedule and delete jobs, compare or back up the SD card, and diagnose a crash or a job that did not start. Use whenever the user mentions the sand table, the Christmas countdown or Advent jobs, the table's controller, firmware or SD card, Home Assistant starting the table, or asks whether a job ran, even if they do not name this skill. Drawing a new picture is the sand-picture skill and cleaning or levelling passes and uneven sand are the sand-cleaning skill; both come back here for anything that touches the table.
+description: Operate the user's FluidNC sand table - check its state, upload, dry-run, run, stop, schedule and delete jobs, compare or back up the SD card, and diagnose a crash or a job that did not start. Use whenever the user mentions the sand table, the picture of the day, the Christmas countdown or Advent jobs, the table's controller, firmware or SD card, Home Assistant starting the table, or asks whether a job ran, even if they do not name this skill. Drawing a new picture is the sand-picture skill, cleaning or levelling passes and uneven sand are the sand-cleaning skill, and changes to the web editor are the sand-editor skill; all of them come back here for anything that touches the table.
 ---
 
 # Sand table
@@ -14,6 +14,7 @@ is the procedure and the rules that cost the most when broken.
 |---|---|
 | A new or changed picture, a countdown, a file turned into a job | `sand-picture` skill |
 | Uneven sand, the ball coming off, a new or changed cleaning or levelling pass, the rotation | `sand-cleaning` skill |
+| The web editor, its page, container, documentation or GitHub repository | `sand-editor` skill |
 | Anything on the table itself: state, upload, run, stop, card, schedule, crash | this file |
 
 ## Rules
@@ -30,7 +31,7 @@ is the procedure and the rules that cost the most when broken.
   same folders as `patterns/` (README, "What is where on the card"): the root holds `Setup`,
   `home.g` and the cleaning and levelling passes that jobs call by name; `advent/`,
   `pictures/` and `week/<Day>/` hold the jobs, and `editor/` those sent by the web editor
-  (once its version of 30 Dec 2026 is installed; the older one uploads to the root). `table.sh upload` puts a file where its local
+  (once a version from after 30 Dec 2026 is installed; the older one uploads to the root). `table.sh upload` puts a file where its local
   folder says. A new series gets its own folder, and no folder should pass about 40 files:
   more than about 100 in one folder has crashed the controller on upload, however the
   upload was paced (README, "Crashes", 30 Dec 2026). Never move or rename the shared passes
