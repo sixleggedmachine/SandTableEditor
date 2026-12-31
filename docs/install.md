@@ -131,4 +131,4 @@ tab if it is there, and otherwise write an issue that says only that you found o
 ## Removing it
 
 Remove the container, and `/data` if you do not want your designs any more. Jobs that were sent
-stay on the table's SD card.
+stay on the table's SD card, in the folder `/editor/`, or in the root if an older version sent them.

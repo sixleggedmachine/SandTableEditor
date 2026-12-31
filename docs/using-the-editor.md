@@ -129,6 +129,30 @@ job cannot be continued; the table keeps its position, so the next job can start
 The SD card is only used while the table is idle. A second page, a phone for example, sees the
 same progress.
 
+### Where jobs are on the card
+
+The editor keeps its jobs in a folder of their own on the SD card, `/editor/`, and makes that folder
+the first time it sends one. The cleaning files that jobs call (`Setup`, `Clean_…`, `Level_…`)
+are in the root of the card. A job that needs one the card does not have brings it along; the
+editor never replaces or deletes them.
+
+The folder holds 60 files at most. FluidNC lists a whole folder in its memory after every upload
+and delete, and a folder of more than a hundred files has crashed a controller that way. When the
+folder is full, take jobs off the card that you no longer need: *Delete* on a job, then *From the
+card only*.
+
+**List files** reads the card and shows the jobs in `/editor/`, then the cleaning files and
+whatever else is in the root. A file in `/editor/` whose job you deleted from the editor has a bin
+beside it. Nothing in the root can be deleted from here, except a job the editor itself put there.
+
+Older versions of the editor put their jobs in the root. Such a job still runs from there. It moves
+into the folder the next time it is sent; to send one that has not changed, delete it from the card
+first. Before a dry run and before drawing, the editor looks where the file is, so a job you moved
+into `/editor/` by other means is found too. If the file is gone or was changed, it asks you to send
+it again.
+
+To start a job from somewhere else, such as Home Assistant, its file is `/editor/NAME.gcode`.
+
 ## Designs and drafts
 
 *Save* keeps a design on the server, for every device. What you are drawing is also kept in the

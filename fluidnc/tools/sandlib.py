@@ -110,6 +110,41 @@ def path_length(pts):
 
 SETUP = "Setup"          # shared settings file every program calls first
 
+# ---- where a file lives below patterns/, and so on the card (table.sh upload mirrors patterns/)
+# The root holds only what other jobs call by name: Setup and the cleaning and levelling
+# passes. Everything else goes in a folder, because the controller has crashed while listing a
+# big folder (README, "Crashes", 30 Dec 2026): the Advent countdown in advent/, the week of
+# layered pictures in week/<Day>/ (make_week.py), other pictures and their Show jobs in pictures/.
+IN_ROOT = ("Setup", "Clean_", "Level_", "Push_", "Comb_", "Leveler", "SpaceFiller_")
+
+
+def folder_of(name):
+    """The folder below patterns/ (and on the card) for a file name without .gcode; "" is the root."""
+    if name.startswith(IN_ROOT):
+        return ""
+    return "advent" if name.startswith("Advent_") else "pictures"
+
+
+def card_name(name):
+    """The name with its folder, as a job calls it and as table.sh takes it: pictures/Guilloche."""
+    folder = folder_of(name)
+    return folder + "/" + name if folder else name
+
+
+def gcode_path(name):
+    """The local file for a name, in its folder (made when missing)."""
+    folder = os.path.join(OUT_GCODE, folder_of(name))
+    os.makedirs(folder, exist_ok=True)
+    return os.path.join(folder, name + ".gcode")
+
+
+def find_gcode(file_name):
+    """The local file with this name (with .gcode), wherever it is below patterns/, or None."""
+    for here, _, names in os.walk(OUT_GCODE):
+        if file_name in names:
+            return os.path.join(here, file_name)
+    return None
+
 
 def write_setup():
     """The one place that holds the modes and the drawing speed for every program."""
@@ -134,16 +169,17 @@ def long_lines(data):
     return [n for n, ln in enumerate(data.splitlines(), 1) if len(ln) > LINE_MAX]
 
 
-def write_gcode(name, pts, notes, segments=None):
+def write_gcode(name, pts, notes, segments=None, folder=""):
     """segments: [("call", file name without .gcode) | ("moves", points)]. A call runs
-    another file on the card (FluidNC 3.8+ job nesting). pts is always the whole path."""
-    os.makedirs(OUT_GCODE, exist_ok=True)
+    another file on the card (FluidNC 3.8+ job nesting). pts is always the whole path.
+    folder is where the file goes below OUT_GCODE; finish() passes folder_of(name)."""
+    os.makedirs(os.path.join(OUT_GCODE, folder), exist_ok=True)
     if segments is None:
         segments = [("moves", pts)]
     for x, y in pts:
         assert XMIN - 1e-6 <= x <= XMAX + 1e-6 and YMIN - 1e-6 <= y <= YMAX + 1e-6, (name, x, y)
     length = path_length(pts)
-    path = os.path.join(OUT_GCODE, name + ".gcode")
+    path = os.path.join(OUT_GCODE, folder, name + ".gcode")
     with open(path, "w", newline="\n") as fh:
         fh.write(f"; {name}\n")
         for n in notes:
@@ -153,7 +189,7 @@ def write_gcode(name, pts, notes, segments=None):
         fh.write(f"$SD/Run=/{SETUP}.gcode\n")
         for kind, what in segments:
             if kind == "call":
-                fh.write(f"$SD/Run=/{what}.gcode\n")
+                fh.write(f"$SD/Run=/{card_name(what)}.gcode\n")
             else:
                 for x, y in what:
                     fh.write(f"G1 X{x:.3f} Y{y:.3f}\n")
@@ -247,12 +283,12 @@ def render_png(name, pts, scale=1.5, start=(XMIN, YMIN)):
 
 
 def finish(name, raw_points, notes, preview=True, segments=None):
-    """Clean the points, write patterns/NAME.gcode (and previews/NAME.png if preview), print a summary and return the cleaned points."""
+    """Clean the points, write the file in its folder below patterns/ (see folder_of; and previews/NAME.png if preview), print a summary and return the cleaned points."""
     pts = clean(raw_points)
     if segments is not None:
         segments = [(k, clean(w) if k == "moves" else w) for k, w in segments]
         segments = [(k, w) for k, w in segments if k == "call" or w]
-    path, length = write_gcode(name, pts, notes, segments)
+    path, length = write_gcode(name, pts, notes, segments, folder_of(name))
     if preview:
         render_png(name, pts)
     print(f"{name}: {len(pts)} moves, {length/1000:.1f} m, ~{length/FEED:.0f} min")

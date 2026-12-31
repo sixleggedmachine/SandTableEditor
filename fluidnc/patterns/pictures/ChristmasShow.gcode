@@ -11,4 +11,4 @@ $SD/Run=/Comb_Vertical.gcode
 G1 X850.000 Y1490.000
 G1 X10.000 Y1490.000
 G1 X10.000 Y40.000
-$SD/Run=/ChristmasTree.gcode
+$SD/Run=/pictures/ChristmasTree.gcode

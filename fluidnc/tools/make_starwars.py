@@ -25,11 +25,12 @@ import sys
 from collections import defaultdict
 
 import make_backgrounds as bg
+import sandlib
 from sandlib import (FEED, XMIN, XMAX, YMIN, YMAX, HERE, OUT_GCODE, OUT_PNG, orient, dist, finish,
                      render_values, save_grey)
 
 NAME = "StarWars"
-GCODE = os.path.join(OUT_GCODE, NAME + ".gcode")
+GCODE = sandlib.gcode_path(NAME)
 PNG = os.path.join(OUT_PNG, NAME + ".png")
 REPORT = os.path.join(OUT_PNG, NAME + "_report.txt")
 ANALYZE = os.path.join(HERE, "analyze.py")

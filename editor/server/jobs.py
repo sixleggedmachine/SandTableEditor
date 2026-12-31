@@ -302,21 +302,35 @@ def _picture(path):
     return [(float(a), float(b)) for a, b in re.findall(r"^G1 X([-\d.]+) Y([-\d.]+)", tail, re.M)]
 
 
+LIBRARY_FOLDERS = ("", "advent", "pictures")      # below patterns/: where sandlib.folder_of puts pictures
+
+
+def _library_files():
+    """{name: file} of the pictures that can be reused. The shared passes stay out, and so does
+    the week of layered pictures (week/), whose files are far too long to edit."""
+    found = {}
+    for folder in LIBRARY_FOLDERS:
+        for p in sorted((PATTERNS / folder).glob("*.gcode")):
+            advent = p.stem.startswith("Advent_")
+            if p.stem.endswith("Show") or p.stat().st_size < 2000 or (p.stem.startswith(SHARED) and not advent):
+                continue
+            found.setdefault(p.stem, p)
+    return found
+
+
 def library():
     out = []
-    for p in sorted(PATTERNS.glob("*.gcode")):
-        advent = p.stem.startswith("Advent_")
-        if p.stem.endswith("Show") or p.stat().st_size < 2000 or (p.stem.startswith(SHARED) and not advent):
-            continue
+    for name, p in sorted(_library_files().items()):
         note = next((ln[2:].strip() for ln in p.read_text("utf-8", errors="replace").splitlines()[1:4] if ln.startswith("; ")), "")
-        out.append({"name": p.stem, "note": note, "countdown": advent})
+        out.append({"name": name, "note": note, "countdown": name.startswith("Advent_")})
     return out
 
 
 def library_points(name):
-    if name not in {d["name"] for d in library()}:
+    p = _library_files().get(name)
+    if p is None:
         raise ApiError(404, "There is no pattern called %s." % name)
-    return [[round(x, 2), round(y, 2)] for x, y in turn(_picture(PATTERNS / (name + ".gcode")))]
+    return [[round(x, 2), round(y, 2)] for x, y in turn(_picture(p))]
 
 
 def png_bytes(data_url):

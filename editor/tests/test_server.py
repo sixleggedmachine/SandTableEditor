@@ -246,11 +246,11 @@ class Tables(unittest.TestCase):
         # the first table must not take it, its own table does
         code, d = call("POST", "/api/table/send", {"name": "Ring"})
         self.assertEqual((code, "another table" in d["error"]), (409, True))
-        TABLE.files, TABLE.state, TABLE.running = {}, "Idle", None
+        TABLE.files, TABLE.dirs, TABLE.state, TABLE.running = {}, set(), "Idle", None
         TABLE.events.clear()
         good, log = act("send", "Ring", t["id"])
         self.assertTrue(good, log)
-        self.assertEqual([e for e in TABLE.events if e.startswith("upload")], ["upload Ring.gcode"])
+        self.assertEqual([e for e in TABLE.events if e.startswith("upload")], ["upload editor/Ring.gcode"])   # every table's jobs have the folder
         good, log = act("run", "Ring", t["id"])
         self.assertTrue(good, log)
         TABLE.running = None
@@ -300,6 +300,7 @@ class Tables(unittest.TestCase):
 class Table(unittest.TestCase):
     def setUp(self):
         TABLE.files = {n + ".gcode": jobs.shared_file(n).read_bytes() for n in ("Setup", "Clean_Hilbert", "Level_SP_D")}
+        TABLE.dirs = set()                                                   # a card the editor has not used yet
         TABLE.state, TABLE.running, TABLE.corrupt, TABLE.refuse_start, TABLE.run_seconds = "Idle", None, False, False, 30
         ok("POST", "/api/jobs", {"name": "Show", "points": SQUARE, "date": "2026-12-24", "overwrite": True})
         TABLE.events.clear()
@@ -311,11 +312,13 @@ class Table(unittest.TestCase):
         self.assertEqual([e for e in TABLE.events if e.startswith(("start", "dry"))], [])
         good, log = act("send", "Show")
         self.assertTrue(good, log)
-        order = [e for e in TABLE.events if e.startswith(("upload", "read", "dry", "check"))]
-        self.assertEqual(order, ["upload Level_UD_B.gcode", "read Level_UD_B.gcode", "upload Show.gcode", "read Show.gcode", "check on", "dry Show.gcode", "check off"])
+        order = [e for e in TABLE.events if e.startswith(("mkdir", "upload", "read", "dry", "check"))]
+        self.assertEqual(order, ["mkdir editor", "upload Level_UD_B.gcode", "read Level_UD_B.gcode", "upload editor/Show.gcode", "read editor/Show.gcode",
+                                 "check on", "dry editor/Show.gcode", "check off"])
         self.assertEqual(TABLE.state, "Idle")
         good, log = act("run", "Show")
         self.assertTrue(good, log)
+        self.assertEqual([e for e in TABLE.events if e.startswith("start")], ["start editor/Show.gcode"])
         self.assertEqual(ok("GET", "/api/table/status")["status"]["state"], "Run")
         self.assertEqual(ok("GET", "/api/table/status")["status"]["file"], "Show.gcode")
 
@@ -339,14 +342,14 @@ class Table(unittest.TestCase):
         good, log = act("send", "Show")
         self.assertFalse(good)
         self.assertIn("did not read back the same", log)
-        self.assertNotIn("dry Show.gcode", TABLE.events)
+        self.assertFalse([e for e in TABLE.events if e.startswith("dry")])
         self.assertFalse(act("run", "Show")[0])
 
     def test_changed_job_needs_a_new_upload(self):
         self.assertTrue(act("send", "Show")[0])
         ok("POST", "/api/jobs", {"name": "Show", "points": SQUARE[:3], "date": "2026-12-24", "overwrite": True})
         self.assertFalse(act("run", "Show")[0])
-        self.assertNotIn("start Show.gcode", TABLE.events)
+        self.assertFalse([e for e in TABLE.events if e.startswith("start")])
 
     def test_other_versions_of_shared_files_are_kept(self):
         TABLE.files["Clean_Hilbert.gcode"] = b"; newer\nG1 X10 Y40\n"
@@ -403,8 +406,146 @@ class Table(unittest.TestCase):
     def test_shared_files_cannot_be_deleted(self):
         self.assertEqual(call("POST", "/api/table/delete", {"name": "Setup"})[0], 400)
         self.assertTrue(act("upload", "Show")[0])
-        self.assertTrue(act("delete", "Show")[0])
+        TABLE.events.clear()
+        good, log = act("delete", "Show")
+        self.assertTrue(good, log)
+        self.assertIn("deleted from /editor/", log)
+        self.assertEqual(sorted(TABLE.files), ["Clean_Hilbert.gcode", "Level_SP_D.gcode", "Level_UD_B.gcode", "Setup.gcode"])
+        self.assertEqual([e for e in TABLE.events if e.startswith("delete")], ["delete editor/Show.gcode"])
+        self.assertNotIn("list /", TABLE.events)                             # the root is not even read for it
+
+    # ---- the editor's folder on the card
+    def test_first_job_makes_the_folder(self):
+        """Jobs go to /editor/. The shared files stay in the root, where every job calls them."""
+        good, log = act("send", "Show")
+        self.assertTrue(good, log)
+        self.assertIn("Made the folder /editor/", log)
+        self.assertEqual((TABLE.dirs, TABLE.events.count("mkdir editor")), ({"editor"}, 1))
+        self.assertEqual(sorted(TABLE.files), ["Clean_Hilbert.gcode", "Level_SP_D.gcode", "Level_UD_B.gcode", "Setup.gcode", "editor/Show.gcode"])
+        self.assertEqual(TABLE.files["editor/Show.gcode"], jobs.job_path("Show").read_bytes())
+        self.assertIn(b"$SD/Run=/Clean_Hilbert.gcode\n", TABLE.files["editor/Show.gcode"])
+        self.assertEqual(jobs.meta("Show")["uploaded"]["dir"], "/editor/")
+        ok("POST", "/api/jobs", {"name": "Show", "points": SQUARE[:3], "date": "2026-12-24", "overwrite": True})
+        TABLE.events.clear()
+        good, log = act("upload", "Show")                                    # the second time the folder is there
+        self.assertTrue(good, log)
+        self.assertNotIn("Made the folder", log)
+        self.assertFalse([e for e in TABLE.events if e.startswith("mkdir")])
+
+    def test_folder_that_cannot_be_made(self):
+        TABLE.files["editor"] = b"a file where the folder should be"
+        good, log = act("send", "Show")
+        self.assertFalse(good)
+        self.assertIn("could not be made on the card", log)
+        self.assertFalse([e for e in TABLE.events if e.startswith("upload")])
+        self.assertFalse(jobs.meta("Show")["uploaded"])
+
+    def test_full_folder_takes_no_new_job(self):
+        """A folder of 100 to 130 files has crashed the controller, so the editor's stops at 60."""
+        TABLE.dirs.add("editor")
+        TABLE.files.update({"editor/Old%02d.gcode" % i: b"G1 X10 Y40\n" for i in range(table.FOLDER_MAX)})
+        good, log = act("send", "Show")
+        self.assertFalse(good)
+        self.assertIn("holds 60 files", log)
+        self.assertFalse([e for e in TABLE.events if e.startswith("upload")])     # not even the shared file the job lacks
+        self.assertTrue(act("delete", "Old00")[0])                           # a file whose job is gone can be cleared here
+        self.assertNotIn("editor/Old00.gcode", TABLE.files)
+        good, log = act("upload", "Show")
+        self.assertTrue(good, log)
+        ok("POST", "/api/jobs", {"name": "Show", "points": SQUARE[:3], "date": "2026-12-24", "overwrite": True})
+        good, log = act("upload", "Show")                                    # 60 again, but this one replaces itself
+        self.assertTrue(good, log)
+        self.assertEqual(len([n for n in TABLE.files if n.startswith("editor/")]), table.FOLDER_MAX)
+
+    def before_the_folder(self):
+        """Show on the card as an editor without a folder left it: in the root, uploaded and dry-run, no folder noted."""
+        data = jobs.job_path("Show").read_bytes()
+        TABLE.files.update({c + ".gcode": jobs.shared_file(c).read_bytes() for c in jobs.meta("Show")["calls"]}, **{"Show.gcode": data})
+        done = {"sha": jobs.digest(data), "at": 0, "host": "127.0.0.1"}
+        jobs.set_meta("Show", uploaded=done, dryrun=done)
+
+    def test_job_still_in_the_root_runs_from_there(self):
+        self.before_the_folder()
+        good, log = act("dryrun", "Show")
+        self.assertTrue(good, log)
+        good, log = act("run", "Show")
+        self.assertTrue(good, log)
+        self.assertEqual([e for e in TABLE.events if e.startswith(("mkdir", "upload", "dry", "start"))], ["dry Show.gcode", "start Show.gcode"])
+        self.assertEqual(ok("GET", "/api/table/status")["status"]["file"], "Show.gcode")
+
+    def test_job_moved_into_the_folder_by_hand_runs_from_there(self):
+        """tools/table.sh move editor Show.gcode, with nothing said to the editor."""
+        self.before_the_folder()
+        TABLE.dirs.add("editor")
+        TABLE.files["editor/Show.gcode"] = TABLE.files.pop("Show.gcode")
+        good, log = act("run", "Show")
+        self.assertTrue(good, log)
+        self.assertEqual([e for e in TABLE.events if e.startswith("start")], ["start editor/Show.gcode"])
+        self.assertNotIn("list /", TABLE.events)
+
+    def test_sending_a_job_again_takes_it_out_of_the_root(self):
+        self.before_the_folder()
+        ok("POST", "/api/jobs", {"name": "Show", "points": SQUARE[:3], "date": "2026-12-24", "overwrite": True})
+        self.assertFalse(act("run", "Show")[0])                              # the copy in the root is the old drawing
+        good, log = act("send", "Show")
+        self.assertTrue(good, log)
+        self.assertIn("older copy in the root of the card was removed", log)
+        self.assertEqual([n for n in TABLE.files if n.endswith("Show.gcode")], ["editor/Show.gcode"])
+        self.assertIn("Setup.gcode", TABLE.files)
+        self.assertTrue(act("run", "Show")[0])
+        self.assertEqual([e for e in TABLE.events if e.startswith("start")], ["start editor/Show.gcode"])
+
+    def test_deleting_a_job_from_before_takes_it_out_of_the_root(self):
+        self.before_the_folder()
+        good, log = act("delete", "Show")
+        self.assertTrue(good, log)
+        self.assertIn("deleted from the root of the card", log)
         self.assertNotIn("Show.gcode", TABLE.files)
+        self.assertIn("Setup.gcode", TABLE.files)
+        self.assertIsNone(jobs.meta("Show")["uploaded"])
+
+    def test_job_that_left_the_card_is_not_started(self):
+        self.assertTrue(act("send", "Show")[0])
+        TABLE.files["Show.gcode"] = TABLE.files.pop("editor/Show.gcode")     # in the root, where this job was never sent
+        TABLE.events.clear()
+        good, log = act("run", "Show")
+        self.assertFalse(good)
+        self.assertIn("Send it again", log)
+        self.assertFalse([e for e in TABLE.events if e.startswith(("start", "dry"))])
+        job = next(j for j in ok("GET", "/api/jobs") if j["name"] == "Show")
+        self.assertEqual((job["uploaded"], job["dryrun"]), (None, None))     # so the page offers to send it
+        self.assertTrue(act("upload", "Show")[0])
+        TABLE.files["editor/Show.gcode"] += b"; not what was sent\n"
+        TABLE.events.clear()
+        good, log = act("dryrun", "Show")
+        self.assertFalse(good)
+        self.assertIn("Send it again", log)
+        self.assertFalse([e for e in TABLE.events if e.startswith(("dry", "check"))])
+
+    def test_card_view(self):
+        d = ok("GET", "/api/table/card")                                     # before the editor has a folder
+        self.assertEqual((d["folder"], d["max"], d["made"]), ("/editor/", 60, False))
+        self.assertEqual({f["kind"] for f in d["files"]}, {"shared"})
+        self.before_the_folder()
+        ok("POST", "/api/jobs", {"name": "Small", "points": SQUARE, "prep": "none", "overwrite": True})
+        self.assertTrue(act("upload", "Small")[0])
+        TABLE.files.update({"editor/Gone.gcode": b"G1 X10 Y40\n", "editor/notes.txt": b"x", "Stray.gcode": b"G1 X10 Y40\n", "home.g": b"$H\n"})
+        d = ok("GET", "/api/table/card")
+        self.assertTrue(d["made"])
+        kinds = {f["dir"] + f["name"]: f["kind"] for f in d["files"]}
+        self.assertEqual(kinds, {"/editor/Small.gcode": "job", "/editor/Gone.gcode": "left", "/editor/notes.txt": "other", "/Show.gcode": "old", "/Stray.gcode": "other",
+                                 "/home.g": "shared", **{"/%s.gcode" % n: "shared" for n in ("Setup", "Clean_Hilbert", "Level_SP_D", "Level_UD_B")}})
+        good, log = act("delete", "Gone")                                    # its job is gone; the file can follow
+        self.assertTrue(good, log)
+        self.assertNotIn("editor/Gone.gcode", TABLE.files)
+        good, log = act("delete", "Stray")                                   # the root is not the editor's to clear
+        self.assertIn("was not on the card", log)
+        self.assertIn("Stray.gcode", TABLE.files)
+
+    def test_alarm_names_a_file_in_a_folder(self):
+        for said in ("in /sd/editor/Show.gcode at", "in /editor/Show.gcode at", "in editor/Show.gcode at"):
+            self.assertIn("line 7 of editor/Show.gcode: Line too long", table.alarm_words("Show", "[MSG:ERR: 14 (Line too long) %s line 7]" % said))
+        self.assertIn("line 7 of sdcard.gcode", table.alarm_words("x", "[MSG:ERR: 14 (Line too long) in sdcard.gcode at line 7]"))
 
     def test_stop(self):
         TABLE.running, TABLE.until = "Show.gcode", time.time() + 30

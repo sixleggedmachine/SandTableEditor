@@ -46,6 +46,10 @@ container's menu on Unraid.
 | *The dry run did not finish in 10 minutes*, and the table shows *Alarm* | An editor from before 27 December 2026. Update it, clear the alarm and build the job again. |
 | *a file it calls is missing from the card* | The job uses the shared cleaning files. Send the job again, which adds missing ones. Or turn off *Use the cleaning files on the card*. |
 | *was built for another table, or before this table's settings were changed* | Build it again on the Job tab |
+| *The editor's folder on the card holds 60 files* | `/editor/` is kept small, because a very full folder has crashed a controller. Take jobs off the card that you no longer need: *Delete* on a job, then *From the card only*. *List files* shows what is in the folder, with a bin beside files whose job is gone. |
+| *is not on the card as it was sent* | Something else removed, moved or changed the file on the card. Send the job again. |
+| *The folder /editor/ could not be made on the card* | Is the card full or write-protected, or is there a file called `editor` in its root? |
+| A job is still in the root of the card | An older version of the editor sent it there, and it runs from there. See [Where jobs are on the card](using-the-editor.md#where-jobs-are-on-the-card) for moving it. |
 | *The table took the request but did not start moving* | Look at the controller's own page. Often it has to be homed first. |
 | *would look like one of the shared files* | Choose a name that does not begin like `Clean_`, `Level_` or `Setup` |
 | *The finished job did not pass its check, so it was not kept* | A mistake in the editor, and not yours. Please [write an issue](#asking-for-help) with the design. |
@@ -98,7 +102,8 @@ download the job, and send it your own way. See [Controller](tables.md#controlle
 which one to keep. The table does one thing at a time.
 
 **Can it start a job at a set time?** No. Once a job is on the card, anything that can start a file on
-FluidNC can do it, such as Home Assistant.
+FluidNC can do it, such as Home Assistant. The file is `/editor/NAME.gcode`. Older versions of the
+editor put it in the root of the card, so a job that is sent again has to be started from its new place.
 
 **Can it play a list of patterns?** No. One job is one picture.
 

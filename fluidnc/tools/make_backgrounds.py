@@ -18,6 +18,7 @@ import re
 
 import make_christmas
 import make_patterns
+import sandlib
 from sandlib import H, HERE, W, XMAX, XMIN, YMAX, YMIN, clean, finish
 
 PITCH = 7.0
@@ -206,8 +207,8 @@ if __name__ == "__main__":
                preview=False)
 
     tree = make_christmas.christmas()
-    gui = from_gcode(os.path.join(HERE, "..", "patterns", "Guilloche.gcode"))
-    har = from_gcode(os.path.join(HERE, "..", "patterns", "Harmonograph.gcode"))
+    gui = from_gcode(sandlib.gcode_path("Guilloche"))
+    har = from_gcode(sandlib.gcode_path("Harmonograph"))
     gosper = from_gcode(os.path.join(HERE, "..", "sd_backup", "SpaceFiller_Gosper.gcode"))
     show("ChristmasShow", [(hil, "Clean_Hilbert"), (combs["Comb_Vertical"], "Comb_Vertical"), (tree, "ChristmasTree")],
          ["Hilbert cleaning pass, vertical comb for a smooth background, then ChristmasTree",

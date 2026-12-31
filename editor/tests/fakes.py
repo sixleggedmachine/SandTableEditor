@@ -3,7 +3,11 @@
 FakeTable behaves like FluidNC 4.0.3 as described in fluidnc/README.md: 503 while a job runs,
 a start that answers 200 with an empty body whatever happens, check mode over telnet, error:66
 for a missing file. A line it cannot take, which includes every line over 127 characters, puts it
-in alarm, and there it stays until $X. demo.py runs the editor against them.
+in alarm, and there it stays until $X. Its card has folders: `files` is keyed by the path below
+the root ("Setup.gcode", "editor/Show.gcode") and `dirs` holds the folders ("editor"). A listing
+is of one folder, a missing folder lists without "files", and an upload, a delete and a new
+folder are answered with the listing of the folder they were in. demo.py runs the editor
+against them.
 """
 import base64
 import hashlib
@@ -18,7 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 class FakeTable:
     def __init__(self, http_port=0, telnet_port=0):
-        self.files, self.state, self.running, self.events = {}, "Idle", None, []
+        self.files, self.dirs, self.state, self.running, self.events = {}, set(), "Idle", None, []
         self.corrupt = self.refuse_start = False
         self.run_seconds = 30
         table = self
@@ -46,14 +50,21 @@ class FakeTable:
                     name = urllib.parse.unquote(url.path[4:])
                     table.events.append("read " + name)
                     return self.answer(200, table.files[name]) if name in table.files else self.answer(404)
+                at = q.get("path", "/").strip("/")
                 if q.get("action") == "list":
-                    table.events.append("list")
-                    return self.answer(200, json.dumps({"files": [{"name": n, "size": str(len(d))} for n, d in table.files.items()] + [{"name": "System Volume Information", "size": "-1"}],
-                                                        "path": "/", "total": "14.9 GB", "used": "9 MB", "status": "Ok"}))
+                    table.events.append("list /" + at)
+                    return self.answer(200, table.listing(at))
                 if q.get("action") == "delete":
-                    table.events.append("delete " + q["filename"])
-                    table.files.pop(q["filename"], None)
-                    return self.answer(200, "{}")
+                    name = (at + "/" + q["filename"]).lstrip("/")
+                    table.events.append("delete " + name)
+                    table.files.pop(name, None)
+                    return self.answer(200, table.listing(at))
+                if q.get("action") == "createdir":
+                    name = (at + "/" + q["filename"]).lstrip("/")
+                    table.events.append("mkdir " + name)
+                    if name not in table.files and table.inside(at) is not None:    # not where a file has that name
+                        table.dirs.add(name)
+                    return self.answer(200, table.listing(at))
                 m = re.match(r"^\[ESP220\]/(.+)$", q.get("commandText", ""))
                 if m:
                     table.events.append("start " + m.group(1))
@@ -68,16 +79,21 @@ class FakeTable:
                     table.events.append("busy POST")
                     return self.answer(503)
                 mark = self.headers["Content-Type"].split("boundary=")[1].encode()
-                parts, name, data = raw.split(b"--" + mark), None, None
+                parts, name, data, at = raw.split(b"--" + mark), None, None, None
                 for p in parts:
                     head, _, value = p.partition(b"\r\n\r\n")
                     if b'name="myfile[]"' in head:
                         name = re.search(rb'filename="/([^"]+)"', head).group(1).decode()
                         data = value[:-2]
+                    if b'name="path"' in head:
+                        at = value[:-2].decode()
                 assert ('name="/%sS"' % name).encode() in raw and str(len(data)).encode() in raw
-                table.files[name] = data[:-3] if table.corrupt else data
+                assert at.startswith("/") and at.endswith("/") and "/" + name == at + name.rsplit("/", 1)[-1], (at, name)
                 table.events.append("upload " + name)
-                self.answer(200, "{}")
+                if table.inside(at.strip("/")) is None:               # no such folder: nothing is kept
+                    return self.answer(500)
+                table.files[name] = data[:-3] if table.corrupt else data
+                self.answer(200, table.listing(at.strip("/")))
 
         class Telnet(socketserver.BaseRequestHandler):
             def handle(self):
@@ -111,6 +127,19 @@ class FakeTable:
         for s in (self.http, self.telnet):
             threading.Thread(target=s.serve_forever, daemon=True).start()
         self.http_port, self.telnet_port = self.http.server_address[1], self.telnet.server_address[1]
+
+    def inside(self, at):
+        """What is directly in a folder ("" is the root, "editor" a folder), or None when it is not there."""
+        if at and at not in self.dirs:
+            return None
+        pre = at + "/" if at else ""
+        rows = [{"name": n[len(pre):], "size": str(len(d))} for n, d in self.files.items() if n.startswith(pre) and "/" not in n[len(pre):]]
+        rows += [{"name": d[len(pre):], "size": "-1"} for d in sorted(self.dirs) if d.startswith(pre) and d != at and "/" not in d[len(pre):]]
+        return rows if at else rows + [{"name": "System Volume Information", "size": "-1"}]
+
+    def listing(self, at):
+        rows = self.inside(at)
+        return json.dumps({**({} if rows is None else {"files": rows}), "path": "/" + at + "/" * bool(at), "total": "14.9 GB", "used": "9 MB", "status": "Ok"})
 
     def now(self):
         if self.running and time.time() > self.until:

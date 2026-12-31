@@ -10,4 +10,4 @@ $SD/Run=/SpaceFiller_Gosper.gcode
 G1 X78.298 Y1490.000
 G1 X10.000 Y1490.000
 G1 X10.000 Y40.000
-$SD/Run=/Harmonograph.gcode
+$SD/Run=/pictures/Harmonograph.gcode

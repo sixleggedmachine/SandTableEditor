@@ -6,4 +6,4 @@ $SD/Run=/Setup.gcode
 $SD/Run=/Clean_Hilbert.gcode
 G1 X10.000 Y1490.000
 G1 X10.000 Y40.000
-$SD/Run=/Guilloche.gcode
+$SD/Run=/pictures/Guilloche.gcode

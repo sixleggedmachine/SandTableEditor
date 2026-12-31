@@ -63,8 +63,10 @@ Things that are easy to break:
 - The first table's jobs call files that are on the SD card already, so `passes.py` has to give the
   same lines as `fluidnc/tools` for that table. A test compares them.
 - Files in `fluidnc/patterns` must keep LF line ends, because uploads are compared byte for byte.
-- The SD card is never used while the table moves, one file at a time, with pauses.
-  [`fluidnc/README.md`](fluidnc/README.md) has the reasons.
+- The SD card is never used while the table moves, one file at a time, with pauses. Jobs go into
+  the folder `/editor/` on the card, 60 at most, and only the shared cleaning files into the root:
+  the controller has crashed listing a folder of more than a hundred files. The pretend table in
+  `tests/fakes.py` has folders too. [`fluidnc/README.md`](fluidnc/README.md) has the reasons.
 - The repository and the image are public. Keep addresses, names and tokens out of both.
 
 ## Add a shape
@@ -104,8 +106,8 @@ table is meant, give its `id` as `?table=` or as `"table"` in the body; without 
 | `GET /api/prep?prep=rotation&date=2027-01-01` | The cleaning passes of a day |
 | `GET`, `POST /api/jobs`, `DELETE /api/jobs/NAME` | Jobs; build one `{name, table, points, prep, date}` |
 | `GET /api/jobs/NAME.gcode` or `.thr` | The file |
-| `GET /api/table/status`, `task`, `card` | State, progress, files on the card |
-| `POST /api/table/send`, `run`, `delete` | `{name}`. Answers at once; follow `task`. **`run` moves the table.** |
+| `GET /api/table/status`, `task`, `card` | State, progress, files on the card: the editor's folder and the root |
+| `POST /api/table/send`, `run`, `delete` | `{name}`. Answers at once; follow `task`. **`run` moves the table.** `delete` takes the job off the card, and also clears a file in the editor's folder that has no job any more. |
 | `POST /api/table/stop` | Stops the ball where it is |
 | `/api/github/...` | See `app.py` |
 

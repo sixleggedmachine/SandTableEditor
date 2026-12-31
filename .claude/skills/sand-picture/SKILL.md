@@ -39,7 +39,10 @@ is safe to run at any time, including while the table is drawing.
    variants, draft them under different names.
 4. **Build the job.** `python tools/make_job.py Name pic_<name>:picture --date YYYY-MM-DD`.
    It prints `READY` and the next commands, or `NOT READY` and why, and writes
-   `patterns/Name.gcode` and `previews/Name.png` (the whole job as it will end up).
+   `patterns/pictures/Name.gcode` and `previews/Name.png` (the whole job as it will end up).
+   Pictures live in `pictures/`, locally and on the card; a series of many (a countdown,
+   a picture per day) gets a folder of its own instead, because a big folder on the card
+   crashes the controller (`fluidnc/README.md`, "What is where on the card").
 5. **Show the user.** Send `previews/Name.png` (or the draft). The user judges pictures by
    eye and has asked for changes after seeing them before. If they gave a time for it to
    run, carry on to the table and tell them it can still be changed; if the brief was
@@ -124,9 +127,9 @@ measurements.
 From `fluidnc/` in Git Bash, only when `tools/table.sh status` shows Idle:
 
 ```
-tools/table.sh upload patterns/Name.gcode     # paced, verified by read-back
-tools/table.sh dryrun Name.gcode              # PASS and errs=[] before it ever moves
-tools/table.sh run Name.gcode                 # only if it should run now
+tools/table.sh upload patterns/pictures/Name.gcode     # paced, verified by read-back; goes to /pictures/
+tools/table.sh dryrun pictures/Name.gcode              # PASS and errs=[] before it ever moves
+tools/table.sh run pictures/Name.gcode                 # only if it should run now
 ```
 
 If a job is running, start a background `tools/table.sh wait` and do the card work when it

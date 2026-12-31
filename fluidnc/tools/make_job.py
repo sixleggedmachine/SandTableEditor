@@ -9,13 +9,13 @@
     python tools/make_job.py NAME SOURCE --draft --date YYYY-MM-DD
                                                     picture on the background that day's last
                                                     levelling pass leaves (no G-code written)
-    python tools/make_job.py NAME SOURCE [options]  the job -> patterns/NAME.gcode, previews/NAME.png
+    python tools/make_job.py NAME SOURCE [options]  the job -> patterns/pictures/NAME.gcode, previews/NAME.png
 
 SOURCE is where the picture comes from:
     pic_example:picture            a function in tools/ that returns the finished points
                                    (machine coordinates: its last step is sandlib.orient)
     "make_scenes:s_snowman(3)"     the same, with literal arguments
-    patterns/Guilloche.gcode       the G1 moves of an existing file (Sandify export, old pattern)
+    Guilloche.gcode                the G1 moves of an existing file (Sandify export, old pattern)
 
 Options for the job:
     --date YYYY-MM-DD   the day it will run; picks that day's step of the levelling rotation
@@ -44,6 +44,7 @@ import analyze
 import make_advent as adv
 import make_backgrounds as bg
 import make_level
+import sandlib
 from sandlib import (FEED, HERE, OUT_GCODE, OUT_PNG, XMAX, XMIN, YMAX, YMIN, finish, path_length,
                      render_values, save_grey)
 
@@ -55,7 +56,7 @@ def load(source):
     """Points of the picture and a short description of where they came from."""
     if source.lower().endswith((".gcode", ".nc", ".g")):
         path = next((p for p in (source, os.path.join(OUT_GCODE, source), os.path.join(HERE, "..", source))
-                     if os.path.exists(p)), None)
+                     if os.path.exists(p)), None) or sandlib.find_gcode(os.path.basename(source))
         if path is None:
             sys.exit("no such file: %s" % source)
         pts = bg.from_gcode(path)
@@ -127,8 +128,8 @@ def list_pictures():
                 print("  %-34s %s" % ("%s:%s%s" % (name, fname, "(N)" if fname[:2] in ("s_", "m_") else ""), doc))
     print("  (s_ and m_ are the Christmas countdown scenes. Each was designed around the number its")
     print("   description starts with; another number may not fit the same way, so check the draft.)")
-    print("Picture files in patterns/ (use the file name as SOURCE):")
-    for p in sorted(glob.glob(os.path.join(OUT_GCODE, "*.gcode"))):
+    print("Picture files in patterns/pictures/ (use the file name as SOURCE):")
+    for p in sorted(glob.glob(os.path.join(OUT_GCODE, "pictures", "*.gcode"))):
         b = os.path.basename(p)
         if not b.startswith(SHARED) and os.path.getsize(p) > 1000 and not b.endswith("Show.gcode"):
             print("  %s" % b)
@@ -157,7 +158,7 @@ def list_jobs():
     """Jobs written by this builder: the day each is for, the passes it names, and whether
     those still match the rotation for that day."""
     stale = 0
-    for p in sorted(glob.glob(os.path.join(OUT_GCODE, "*.gcode"))):
+    for p in sorted(glob.glob(os.path.join(OUT_GCODE, "*.gcode")) + glob.glob(os.path.join(OUT_GCODE, "pictures", "*.gcode"))):
         text = open(p, errors="replace").read(4000)
         m = re.search(r"^; Built with: (.*(?:\n;   .*)*)$", text, re.M)       # a long one goes on in indented lines
         if not m:
@@ -279,14 +280,14 @@ def main(argv):
     if opts["--prep"] == "rotation":
         print("levelling: rotation step %d %s: %s, then %s" % (step, when, make_level.describe(*first), make_level.describe(*second)))
     print("background under the picture: %s" % under_words)
-    path = os.path.join(OUT_GCODE, name + ".gcode")
+    path = sandlib.gcode_path(name)
     ok = analyze.analyze(path)
     if out or not ok:
         print("NOT READY: fix the problems above before uploading.")
         return 1
     print("READY. Next, from fluidnc/ in Git Bash, with the table Idle:")
-    print("   tools/table.sh upload patterns/%s.gcode" % name)
-    print("   tools/table.sh dryrun %s.gcode" % name)
+    print("   tools/table.sh upload patterns/%s.gcode" % sandlib.card_name(name))
+    print("   tools/table.sh dryrun %s.gcode" % sandlib.card_name(name))
     if called:
         print("   (the card must already hold: %s; tools/table.sh compare shows stale or missing files)" % ", ".join(sorted(set(called + ["Setup"]))))
     return 0

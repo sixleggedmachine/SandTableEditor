@@ -90,7 +90,8 @@ p{margin:0 0 8px} .note{color:var(--muted);font-size:13px;margin:6px 0 0} .empty
 .status{margin-bottom:10px} .status strong{display:block;font-size:19px} .status span{color:var(--muted);font-size:13px}
 .job{position:relative;display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line)} .job:first-of-type{border-top:0} .job img,.job .noimg{width:62px;border-radius:4px;align-self:start} .job .noimg{height:62px;background:var(--bed)} .job .note{margin:0} .job strong{display:block;overflow-wrap:anywhere;padding-right:30px} .job .small{position:absolute;right:0;top:7px} .job .row>button:not(.small),.job .row .button{padding-inline:8px;white-space:nowrap}
 .steps{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--muted);margin:4px 0 8px} .steps .ok{color:var(--good)} .steps .ok::before{content:"✓ "}
-.files{font-size:13px;margin-bottom:10px;max-height:260px;overflow-y:auto} .files li{display:flex;justify-content:space-between}
+.files{font-size:13px;margin-bottom:10px;max-height:260px;overflow-y:auto} .files li{display:flex;justify-content:space-between;align-items:center;gap:4px} .files li span:first-child{flex:1;min-width:0;overflow-wrap:anywhere} .files em{color:var(--muted);margin-left:8px;white-space:nowrap} .files+.note{margin:-4px 0 10px}
+.sub{font-size:13px;font-weight:600;margin:12px 0 4px} h3+.sub{margin-top:0}
 .versions li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)} .versions li:first-child{border-top:0} .versions strong{font-weight:500;display:block;overflow-wrap:anywhere} .versions small{display:block;color:var(--muted)}
 #tab-github button.wide{margin-top:10px}
 

@@ -202,8 +202,20 @@ export function drawTable() {
     h('div.row', h('button', { onclick: attempt(async () => { await pollTable(); }) }, 'Check now'), h('span.gap'), h('button.danger', { onclick: attempt(async () => { if (await confirm('Stop the table?', 'The ball stops where it is and the job cannot be continued. The table keeps its position.', 'Stop now', 'danger')) { S.status = await api('POST', 'table/stop', { table: TABLE.id }); drawTable(); chip(); schedule(1500); } }) }, 'Stop'))));
   const own = jobs.filter(j => j.table === TABLE.id);
   kids.push(section('Jobs', own.length ? own.map(j => jobCard(j, set, idle)) : h('p.empty', 'No jobs yet. Build one on the Job tab.')));
-  if (set) kids.push(section('On the card', card ? h('ul.files', card.files.map(f => h('li', h('span', f.name), h('span.num', Math.max(1, Math.round(f.size / 1024)) + ' kB')))) : h('p.note', 'The card is only read when you ask, and never while the table is drawing. '), h('button', { disabled: !idle, onclick: attempt(async () => { card = await api('GET', 'table/card' + AT); drawTable(); }) }, card ? 'Read again' : 'List files')));
+  if (set) kids.push(section('On the card', card ? cardFiles(idle) : h('p.note', 'The card is only read when you ask, and never while the table is drawing. '), h('button', { disabled: !idle, onclick: attempt(async () => { card = await api('GET', 'table/card' + AT); drawTable(); }) }, card ? 'Read again' : 'List files')));
   box.replaceChildren(...kids); box.scrollTop = top;
+}
+/** The editor's own folder first, then the root of the card, where the shared files are. */
+function cardFiles(idle) {
+  const inRoot = (...kinds) => card.files.filter(f => f.dir === '/' && kinds.includes(f.kind)), mine = card.files.filter(f => f.dir === card.folder), old = inRoot('old');
+  const clear = f => Object.assign(small('trash', `Delete ${f.name} from the card`, attempt(async () => { if (await confirm(`Delete ${f.name} from the card?`, 'The editor has no job of that name any more.', 'Delete', 'danger')) act('delete', f.name.replace(/\.gcode$/, '')); })), { disabled: !idle });
+  const tag = { left: 'job is gone', old: 'from before' };
+  const list = (title, rows, note) => [h('p.sub', title), rows.length ? h('ul.files', rows.map(f => h('li', h('span', f.name, tag[f.kind] && h('em', tag[f.kind])), f.kind === 'left' && clear(f), h('span.num', Math.max(1, Math.round(f.size / 1024)) + ' kB')))) : null, note && h('p.note', note)];
+  return [
+    list(`Jobs, in ${card.folder} (${mine.length} of ${card.max})`, mine, !card.made ? 'The folder is made when the first job is sent.' : mine.length >= card.max ? 'The folder is full. Delete jobs from the card before you send another.' : !mine.length && 'Nothing yet.'),
+    list('Cleaning files, in the root', inRoot('shared'), !inRoot('shared').length && 'None. A job that needs them brings them along.'),
+    inRoot('old', 'other').length ? list('Other files in the root', inRoot('old', 'other'), old.length && 'A job from before the editor had its folder still runs from the root. It moves into the folder when it is sent again. To send one that has not changed, delete it from the card first.') : null,
+  ];
 }
 function jobCard(j, set, idle) {
   if (!j.fits) set = false;                         // built for another size or mechanism: only good for looking back

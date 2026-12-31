@@ -97,7 +97,7 @@ went on yours.
 | Speed | Of the ball, in mm per minute. Slower is quieter, and keeps the ball on its magnet. 1500 to 3000 is common. |
 | Longest job | Longer jobs get a warning |
 | Cleaning lines | Leave it on *Spaced for this ball*, unless you see ridges left between the lines. Then try less. |
-| Use the cleaning files on the card | Only for a table with exactly the size and orientation of the author's. On, jobs call shared files on the SD card. Off, or on any other table, each job contains its own passes. |
+| Use the cleaning files on the card | Only for a table with exactly the size and orientation of the author's. On, jobs call shared files in the root of the SD card. Off, or on any other table, each job contains its own passes. |
 
 ## Controller
 
@@ -106,7 +106,9 @@ can find it by that name. A fixed address in your router saves trouble later. It
 and FluidNC's web server and telnet switched on, as they are by default.
 
 FluidNC 4.0.3 is the only version this was used with. In that version, a page of FluidNC itself that
-was left open could crash the controller; close it when you are done.
+was left open could crash the controller; close it when you are done. So could a folder of more than
+a hundred files on the card, which is why the editor keeps its jobs in a folder of their own,
+`/editor/`, with 60 at most. See [Where jobs are on the card](using-the-editor.md#where-jobs-are-on-the-card).
 
 **None.** Jobs are files to download. Use this for GRBL, Marlin, Klipper and others, with your own way
 of sending files. The G-code is plain: `G90 G21 G94 G54`, one `F`, and `G1` moves. It does not home

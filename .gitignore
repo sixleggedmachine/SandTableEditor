@@ -9,3 +9,6 @@ fluidnc/table_address.txt
 .readback.tmp
 # Designs, jobs and the GitHub token of an editor run from this folder
 editor/data/
+# Films of the week's pictures (about 58 MB); make them again with: python fluidnc/tools/make_week.py --film
+fluidnc/previews/Week_*.gif
+fluidnc/previews/Week_*.mp4
