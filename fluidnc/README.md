@@ -102,8 +102,8 @@ delete and list of it, and crashed twice doing that for a root of 100 to 130 fil
 - **The web editor** (`editor/`) keeps its jobs in `/editor/` and the shared passes in the
   root, since a change made in this repository on 30 Dec 2026 (`docs/using-the-editor.md`,
   "Where jobs are on the card"). **The editor installed on Unraid is older until its
-  container is updated, and that one still uploads to the root.** On 31 Dec there was no image
-  with the change yet, because its build had failed (`.claude/skills/sand-editor/references/decisions.md`).
+  container is updated, and that one still uploads to the root.** The first image
+  with the change is `8815e98`, published on 31 Dec.
   A job from before, such as `MSTE`, keeps working from the root; after the update it can be moved with
   `tools/table.sh move editor MSTE.gcode`, or sent again from the editor, which puts it in
   `/editor/` and deletes its copy in the root. `compare` lists the editor's jobs as "only on

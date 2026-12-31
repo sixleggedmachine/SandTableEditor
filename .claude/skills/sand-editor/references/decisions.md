@@ -26,7 +26,7 @@ the user where their words matter.
   ones, and the pretend table now refuses them too. The editor had waited ten minutes for a dry run that
   was long over, so it now looks for an alarm while it waits.
 - **The build of commit `3aa4e53` failed (30 Dec)**, and nobody noticed until the next day. See
-  "When files move" in the skill. Watch the build after every push.
+  "When files move" in the skill. Fixed in `8815e98` on 31 December. Watch the build after every push.
 - **A blank answer means nothing.** This firmware answers 200 to a start it then ignores. A job counts as
   running only when the table says so.
 - **A web page that goes away can crash the firmware**, so the editor never opens a websocket, and the
@@ -45,7 +45,7 @@ As of 31 December 2026. Say so when one of these comes up, and take it off the l
 - Connecting a real GitHub account in the editor. The user has to paste the token.
 - `.thr` files, polar G-code, and every table except the first one. "The first run" in `docs/tables.md` leads
   an owner through a careful first test.
-- The version with the `/editor/` folder on the card. It was not published yet on 31 December.
+- The version with the `/editor/` folder on the card, published on 31 December as `8815e98`.
 
 Worked on the real table: sign-in, drawing, building, the state, sending with read-back, a dry run, a start.
 The first job drawn in the editor, `MSTE`, ran for about 3 h 48 min on 27 December and finished. It was the first
